@@ -2,12 +2,12 @@ import base64
 import itertools
 
 import cryptography.fernet
-import django.db
 import django.db.models
 from django.conf import settings
 from django.core import checks, validators
 from django.core.exceptions import FieldError, ImproperlyConfigured
 from django.core.signals import setting_changed
+from django.db.backends.base.operations import BaseDatabaseOperations
 from django.dispatch import receiver
 from django.utils import timezone
 from django.utils.functional import cached_property
@@ -268,15 +268,12 @@ class EncryptedBooleanField(EncryptedMixin, django.db.models.BooleanField):
 class EncryptedNumberMixin(EncryptedMixin):
     @cached_property
     def validators(self):
-        # These validators can't be added at field initialization time since
-        # they're based on values retrieved from `connection`.
-        range_validators = []
-        internal_type = self.__class__.__name__[9:]
-        min_value, max_value = django.db.connection.ops.integer_field_range(internal_type)
-        if min_value is not None:
-            range_validators.append(validators.MinValueValidator(min_value))
-        if max_value is not None:
-            range_validators.append(validators.MaxValueValidator(max_value))
+        # Encrypted columns are text, so no database limits the value. Use Django's
+        # standard range for the wrapped integer type, the same on every backend,
+        # instead of asking a connection (which may not be the model's database).
+        internal_type = super(EncryptedMixin, self).get_internal_type()
+        min_value, max_value = BaseDatabaseOperations.integer_field_ranges[internal_type]
+        range_validators = [validators.MinValueValidator(min_value), validators.MaxValueValidator(max_value)]
         return list(itertools.chain(self.default_validators, self._validators, range_validators))
 
 

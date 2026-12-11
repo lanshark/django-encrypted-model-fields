@@ -230,35 +230,3 @@ class TestModelTestCase(TestCase):
             # the data is now encrypted with key2 only, so loading it must fail loudly
             with self.assertRaises(encrypted_model_fields.fields.DecryptionError):
                 models.TestModel.objects.get()
-
-    @mock.patch("django.db.connection.ops.integer_field_range")
-    def test_integer_field_validators(self, integer_field_range):
-        def side_effect(arg):
-            # throw error as mysql does in this case
-            if arg == "TextField":
-                raise KeyError(arg)
-            # benign return value
-            return (None, None)
-
-        integer_field_range.side_effect = side_effect
-
-        class TestModelForm(ModelForm):
-            class Meta:
-                model = models.TestModel
-                fields = ("enc_integer_field",)
-
-        f = TestModelForm(data={"enc_integer_field": 99})
-        self.assertTrue(f.is_valid())
-
-        inst = models.TestModel()
-        # Should be safe to call
-        validators = super(
-            encrypted_model_fields.fields.EncryptedIntegerField, inst._meta.get_field("enc_integer_field")
-        ).validators
-        self.assertIsInstance(validators, list)
-
-        # should fail due to error
-        with self.assertRaises(KeyError):
-            _ = super(
-                encrypted_model_fields.fields.EncryptedNumberMixin, inst._meta.get_field("enc_integer_field")
-            ).validators

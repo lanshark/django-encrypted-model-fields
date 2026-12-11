@@ -1,6 +1,14 @@
 # django-encrypted-model-field Changelog
 
 - Unreleased (0.8.0)
+  - Changes:
+    - Encrypted integer fields validate against Django's standard range
+      for their type on every database (for example -32768 to 32767 for
+      `EncryptedSmallIntegerField`), instead of asking the default
+      database connection. Before, SQLite allowed any 64-bit value and
+      MySQL allowed the larger unsigned range for positive fields, so
+      forms and `full_clean()` there may now reject values they used to
+      accept. Saving and reading existing data are not affected.
   - Fixes:
     - Saving an encrypted integer field on PostgreSQL with psycopg 3 no
       longer raises `KeyError: 'TextField'`. Stored values are unchanged

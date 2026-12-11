@@ -146,9 +146,11 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
   Django combination; a lowest-versions job; and PostgreSQL and MySQL tests on the
   oldest and newest combinations. Actions are pinned to commit SHAs and updated by
   Dependabot. See `docs/adr/0003-github-actions-ci-and-trusted-publishing.md`.
-- **Fixed integer ranges** (0.8.0). Integer field validators use the standard limits for
-  each field type, the same on every supported backend, instead of asking the default
-  database connection. This works in multi-database projects.
+- **Fixed integer ranges** (done in 0.8.x step 4, 2026-12-10). Integer field
+  validators use the standard limits for each field type
+  (`BaseDatabaseOperations.integer_field_ranges`), the same on every supported
+  backend, instead of asking the default database connection. This works in
+  multi-database projects.
 - **Dead code removed** (done in step 9, 2026-12-10). Delete `calc_encrypted_length`,
   `EncryptedNumberMixin.max_length`, the empty `encrypted_model_fields/settings.py`,
   the root `wsgi.py`, and `.travis.yml`. Correct the README: encrypted columns are
