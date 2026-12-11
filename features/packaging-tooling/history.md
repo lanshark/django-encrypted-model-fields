@@ -97,6 +97,52 @@ Verification:
   `testapp/admin.py`.
 - No build or configuration file references Poetry.
 
+### 2026-12-10 - Step 3: add pre-commit and ruff configuration
+
+Prompt:
+
+> Commit, start step 3.
+
+Intent:
+
+- Add ruff configuration and the `.pre-commit-config.yaml` described in
+  `feature.md`, without reformatting any existing file (that is step 4).
+- Replace `flake8` with `ruff` and `pre-commit` in the dev dependency group.
+- Remove `.flake8` and the `[pycodestyle]` section of `tox.ini`.
+
+Affected documents:
+
+- `features/packaging-tooling/history.md`
+
+Implementation summary:
+
+- `pyproject.toml`: dev group is now `pre-commit>=4` and `ruff>=0.17` (flake8
+  removed). Added `[tool.ruff]` (line length 120, target py310, migrations excluded
+  as flake8 did), `[tool.ruff.lint]` selecting E, W, F, I, UP, DJ, B, isort
+  first-party packages, and double-quote formatting. `uv.lock` updated.
+- `.pre-commit-config.yaml`: pre-commit-hooks v6.0.0 (trailing-whitespace,
+  end-of-file-fixer, check-yaml, check-toml, check-merge-conflict,
+  check-added-large-files), ruff-pre-commit v0.17.7 (`ruff-check --fix`,
+  `ruff-format`), uv-pre-commit 0.13.14 (`uv-lock`), and a local
+  `makemigrations --check --dry-run` hook that runs when models or migrations
+  change. Revisions pinned with `pre-commit autoupdate`.
+- Removed `.flake8` and the `[pycodestyle]` section of `tox.ini`.
+- The git hook is not installed yet (`pre-commit install`), so commits before the
+  step 4 formatting pass are not blocked.
+
+Verification:
+
+- Non-modifying hooks pass on all files: check-yaml, check-toml,
+  check-merge-conflict, check-added-large-files, uv-lock, makemigrations-check.
+- Preview for step 4: `ruff format` would reformat 7 Python files; `ruff check`
+  reports 19 findings, 14 auto-fixable (UP008, UP025, I001, F401, UP004) and 5 that
+  need hand fixes: B904 in `fields.py` (`raise ... from`), DJ008 on
+  `testapp.models.TestModel` (no `__str__`), and B018 ×2 and B017 in
+  `testapp/tests.py` (`test_integer_field_validators`). No trailing whitespace or
+  missing final newlines in tracked files.
+- ruff 0.17 also formats Python code blocks in Markdown files; none currently need
+  changes.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

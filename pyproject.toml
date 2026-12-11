@@ -41,7 +41,8 @@ Changelog = "https://github.com/lanshark/django-encrypted-model-fields/blob/main
 
 [dependency-groups]
 dev = [
-    "flake8>=7",
+    "pre-commit>=4",
+    "ruff>=0.17",
 ]
 
 [build-system]
@@ -52,3 +53,25 @@ build-backend = "uv_build"
 module-name = "encrypted_model_fields"
 module-root = ""
 source-include = ["CHANGELOG.md"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = ["*/migrations/*"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "UP",  # pyupgrade
+    "DJ",  # flake8-django
+    "B",   # flake8-bugbear
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["encrypted_model_fields", "testapp"]
+
+[tool.ruff.format]
+quote-style = "double"
