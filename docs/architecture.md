@@ -101,7 +101,10 @@ Fernet decrypt → wrapped field's `to_python` → Python value.
 ## Decided Changes
 
 Decided by the maintainer on 2026-12-10, not yet implemented. Until they land, the
-System Overview above describes the current code.
+System Overview above describes the current code. Field behavior changes are
+specified in `features/encrypted-fields/`; packaging, tooling, and release changes in
+`features/packaging-tooling/`. The release each change belongs to is in
+`docs/vision.md` (Release Path).
 
 - **Lazy crypter.** Build the `MultiFernet` on first use, cache it, and rebuild it when
   Django's `setting_changed` signal fires for `FIELD_ENCRYPTION_KEY`. Importing the
@@ -131,12 +134,22 @@ System Overview above describes the current code.
   `EncryptedNumberMixin.max_length`, the empty `encrypted_model_fields/settings.py`,
   the root `wsgi.py`, and `.travis.yml`. Correct the README: encrypted columns are
   always text, and `max_length` applies only to validation.
+- **Packaging with uv.** `pyproject.toml` uses the standard `[project]` table and the
+  `uv_build` backend; development tools live in `[dependency-groups]`; `uv.lock`
+  replaces `poetry.lock`. The version is kept only in `pyproject.toml`, and
+  `encrypted_model_fields.__version__` reads it with `importlib.metadata`. See
+  `docs/adr/0001-use-uv-and-uv-build.md`.
+- **Release publishing.** In 0.8.x, a GitHub Actions workflow builds, tests, and
+  publishes to PyPI with trusted publishing when a GitHub release is published.
+  Until then, releases are published by hand with `uv publish`.
 - **Test runner.** pytest with pytest-django; existing `TestCase` tests stay valid.
   Fix the suite for Django ≥ 5.0 and bring the `testapp` migration up to date before
   CI is enabled.
 - **Lint and format.** ruff (lint and format) replaces flake8 and pycodestyle, run
-  through pre-commit. When this lands, update the workflow's validation commands
-  with `copier update -a .copier-answers.agents.yml --data test_cmd=... --data
+  through pre-commit together with standard file checks, a `uv-lock` hook, and a
+  `makemigrations --check` hook. See `docs/adr/0002-use-ruff-and-pre-commit.md`.
+  When this lands, update the workflow's validation commands with
+  `copier update -a .copier-answers.agents.yml --data test_cmd=... --data
   lint_cmd=...`.
 
 ## Development Flow

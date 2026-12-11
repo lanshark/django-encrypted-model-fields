@@ -27,6 +27,21 @@ renamed and updated for Python 3 and newer Django releases.
 - Fail loudly instead of silently: undecryptable values and unsupported queries raise
   clear errors. Decided 2026-12-10.
 
+## Release Path
+
+The target is a stable 1.0.0 release, reached in stages (decided 2026-12-10):
+
+- **0.7.0:** modern packaging and tooling (uv with `uv_build`, pre-commit with ruff)
+  and the Tier 1 correctness fixes: key loaded on first use, decryption failures
+  raise, datetime offset fix, lookups raise, dead code removed. This is the release
+  where silent failures become errors. Published by hand with `uv publish`.
+- **0.8.x:** GitHub Actions CI on SQLite, PostgreSQL, and MySQL; pytest with
+  pytest-django; an updated tox setup; and a workflow that publishes to PyPI when a
+  GitHub release is published (PyPI trusted publishing, protected `pypi`
+  environment).
+- **1.0.0:** the new field types and the key rotation command, plus documentation
+  of the stable public API.
+
 ## Product Scope
 
 In scope (observed in the code):
