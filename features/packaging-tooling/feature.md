@@ -9,9 +9,9 @@ users get correct metadata on PyPI.
 ## Status
 
 Packaging and Tooling (0.7.0): implemented and released on GitHub as `0.7.0` on
-2026-12-10 (not published to PyPI). Testing and CI (0.8.0): implemented, not yet run
-on GitHub. Publishing (0.8.0): proposed. Criteria marked "(0.8.0)" are not met yet.
-See `docs/vision.md`, Release Path.
+2026-12-10 (not published to PyPI). Testing and CI (0.8.0): implemented and passing
+on GitHub. Publishing (0.8.0): implemented, not yet run. Criteria marked "(0.8.0)"
+are not met yet. See `docs/vision.md`, Release Path.
 
 State before 0.7.0: Poetry (`poetry-core`) build with `[tool.poetry]` metadata,
 `poetry.lock`, the version duplicated in `pyproject.toml` and
@@ -84,12 +84,14 @@ CI (0.8.0; see `docs/adr/0003-github-actions-ci-and-trusted-publishing.md`):
 
 Publishing (0.8.0; see ADR 0003):
 
-- `.github/workflows/publish.yml` runs when a GitHub release is published. It builds
-  with `uv build`, installs the built wheel into a clean environment and runs the
-  tests against it, then, in a separate job in the protected `pypi` environment,
-  uploads with `uv publish` using PyPI trusted publishing (`id-token: write`, no
-  stored token).
+- `.github/workflows/publish.yml` runs when a GitHub release is published. It checks
+  that the release tag equals the package version (`uv version --short`; tags have no
+  `v` prefix), builds with `uv build`, installs the built wheel into a clean
+  environment outside the checkout and runs the tests against it, then, in a
+  separate job in the protected `pypi` environment, uploads with
+  `uv publish --trusted-publishing always` (`id-token: write`, no stored token).
 - The upload job waits for the maintainer's approval (environment protection rule).
+- A manual run (`workflow_dispatch`) builds and tests only; it never uploads.
 
 ## Acceptance Criteria
 
@@ -109,8 +111,9 @@ Publishing (0.8.0; see ADR 0003):
 - `actionlint` reports no problems in `.github/workflows/`, and every `uses:`
   reference is pinned to a 40-character commit SHA.
 - (0.8.0) All CI jobs pass on the pull request that introduces them.
-- (0.8.0) The publish workflow's build-and-test job passes when run locally step by
-  step; the upload job is verified on the first real release.
+- The publish workflow's build-and-test job passes when run locally step by step
+  (tests import the package from the installed wheel), and a mismatched tag fails the
+  version check. (0.8.0) The upload job is verified on the first real release.
 
 ## Constraints
 
@@ -119,8 +122,10 @@ Publishing (0.8.0; see ADR 0003):
 - `copier update` requires a clean working tree, so earlier steps must be committed
   before the validation commands are updated.
 - `tox.ini` is removed in 0.8.0 (decided 2026-12-10); CI selects versions with uv.
-- Manual PyPI and GitHub settings (trusted publisher, `pypi` environment) are done by
-  the maintainer.
+- Manual PyPI and GitHub settings are done by the maintainer, once, before the first
+  release (see README, Releasing): a PyPI trusted publisher for owner `lanshark`,
+  repository `django-encrypted-model-fields`, workflow `publish.yml`, environment
+  `pypi`; and a GitHub environment `pypi` with the maintainer as required reviewer.
 
 ## Open Questions
 

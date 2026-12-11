@@ -504,6 +504,60 @@ Verification:
 - `actionlint`: no problems.
 - Can't reproduce the runner image locally; verified by the next CI run on PR #3.
 
+### 2026-12-10 - 0.8.x step 5: publish workflow
+
+Prompt:
+
+> Commit, start step 5.
+
+Intent:
+
+- Add `.github/workflows/publish.yml`, triggered when a GitHub release is published:
+  build with `uv build`, check that the release tag matches the package version,
+  install the built wheel into a clean environment and run the tests against it,
+  then upload with `uv publish` using PyPI trusted publishing from a job in the
+  protected `pypi` environment.
+- Document the one-time PyPI and GitHub setup the maintainer must do.
+
+Affected documents:
+
+- `features/packaging-tooling/feature.md`
+- `docs/architecture.md`, `README.md`
+
+Implementation summary:
+
+- `.github/workflows/publish.yml`, on `release: published` and `workflow_dispatch`,
+  `contents: read`:
+  - `build`: checks the release tag against `uv version --short` (release runs only;
+    the tag is passed through an environment variable, not interpolated into the
+    script); `uv build`; installs the wheel with
+    `uv run --isolated --no-project --with <wheel> --with pytest --with pytest-django`
+    in `$RUNNER_TEMP/wheel-test` (a copy of `testapp` only), asserts the package is
+    imported from `site-packages`, and runs the tests; uploads `dist/` as an artifact.
+  - `publish`: release runs only; `needs: build`; environment `pypi`;
+    `id-token: write`; downloads `dist/` and runs
+    `uv publish --trusted-publishing always`.
+  - `actions/upload-artifact` v7.0.2 and `actions/download-artifact` v8.0.2 pinned to
+    SHAs, like the others.
+- README "Releasing" section with the release steps and the one-time PyPI and GitHub
+  setup; `feature.md` publishing requirements, criteria, constraints, and status;
+  `docs/architecture.md` layout and Decided Changes.
+
+Verification:
+
+- `actionlint`: no problems; every `uses:` pinned to a SHA.
+- Tag check run locally: tag `0.7.0` passes against version 0.7.0; tag `0.8.0` fails
+  with the error message.
+- Build job simulated locally under bash with the workflow's own script: `uv build`
+  produced the wheel and sdist; the package was imported from the uv cache's
+  `site-packages`, and 48 tests passed against the wheel. (Two fixes found this way:
+  a shell function instead of a word-split variable, and `-o pythonpath=.` so
+  pytest-django finds `testapp` without `manage.py`.)
+- Not run on GitHub: `workflow_dispatch` only works once the workflow is on the
+  default branch, and the upload job needs a real release and the maintainer's PyPI
+  and GitHub setup.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

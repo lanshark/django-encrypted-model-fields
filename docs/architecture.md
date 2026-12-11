@@ -95,7 +95,7 @@ Fernet decrypt → wrapped field's `to_python` → Python value.
 ├── testapp/                 # Django app used only by the test suite
 │   ├── models.py            # TestModel with one field of each encrypted type
 │   ├── migrations/          # 0001_initial
-│   ├── settings.py          # test settings: DB_BACKEND (SQLite default), fixed test key
+│   ├── settings.py          # test settings: DB_BACKEND (default SQLite), test key
 │   ├── test_key_settings.py # FIELD_ENCRYPTION_KEY parsing tests
 │   └── tests.py             # round-trip, raw storage, rotation, validation tests
 ├── manage.py                # runs with DJANGO_SETTINGS_MODULE=testapp.settings
@@ -104,6 +104,7 @@ Fernet decrypt → wrapped field's `to_python` → Python value.
 ├── .pre-commit-config.yaml  # file checks, ruff, uv-lock, makemigrations --check
 ├── .git-blame-ignore-revs   # formatting commits skipped by git blame
 ├── .github/workflows/ci.yml # lint, SQLite matrix, lowest versions, PostgreSQL, MySQL
+├── .github/workflows/publish.yml # on release: check tag, build, test wheel, upload
 ├── .github/dependabot.yml   # weekly updates for actions and uv dependencies
 ├── CHANGELOG.md, README.md, LICENSE
 ```
@@ -160,10 +161,11 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
   `[dependency-groups]`; `uv.lock` replaces `poetry.lock`. The version is kept only in
   `pyproject.toml`, and `encrypted_model_fields.__version__` reads it with
   `importlib.metadata`. See `docs/adr/0001-use-uv-and-uv-build.md`.
-- **Release publishing** (0.8.0). A GitHub Actions workflow builds and tests the wheel
-  when a GitHub release is published, then uploads it to PyPI with trusted publishing
-  after the maintainer approves the `pypi` environment. 0.7.0 was released on GitHub
-  only and is not published to PyPI. See ADR 0003.
+- **Release publishing** (done in 0.8.x step 5, 2026-12-10).
+  `.github/workflows/publish.yml` checks the tag against the version, builds and tests
+  the wheel when a GitHub release is published, then uploads it to PyPI with trusted
+  publishing after the maintainer approves the `pypi` environment. 0.7.0 was released on
+  GitHub only and is not published to PyPI. See ADR 0003.
 - **Test runner** (0.8.0). pytest with pytest-django and pytest-cov; existing
   `TestCase` tests stay valid. The test app can run against PostgreSQL and MySQL,
   selected by environment variables. (The Django ≥ 5.0 fixes and the `testapp`

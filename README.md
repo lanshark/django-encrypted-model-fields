@@ -152,3 +152,21 @@ local PostgreSQL server:
 
 `mysqlclient` (the `mysql` group) is built from source, so it needs the MySQL
 or MariaDB client headers and `pkg-config` installed.
+
+### Releasing
+
+1. Set the version in `pyproject.toml`, update `CHANGELOG.md`, and merge to
+   `main`.
+2. Create a GitHub release whose tag is the version, without a `v` prefix
+   (for example `0.8.0`).
+3. The Publish workflow checks the tag, builds the package, and tests the
+   built wheel. The upload to PyPI waits for a maintainer to approve the
+   `pypi` environment in the workflow run.
+
+One-time setup, before the first release:
+
+- On PyPI, add a trusted publisher to the project: owner `lanshark`,
+  repository `django-encrypted-model-fields`, workflow `publish.yml`,
+  environment `pypi`.
+- On GitHub, create an environment named `pypi` (Settings, Environments) with
+  the maintainers as required reviewers.
