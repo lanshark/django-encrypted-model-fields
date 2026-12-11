@@ -3,6 +3,9 @@
 Thank you for contributing to django-encrypted-model-fields, a set of Django model
 fields that encrypt values with Fernet before they reach the database.
 
+Everyone taking part in the project is expected to follow the
+[Code of Conduct](CODE_OF_CONDUCT.md).
+
 ## Before You Start
 
 - Check existing issues and pull requests before starting work.

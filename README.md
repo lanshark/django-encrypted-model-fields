@@ -179,9 +179,11 @@ the same range on every database. On SQLite and MySQL, forms and
 ## Development
 
 See [CONTRIBUTING.md](https://github.com/lanshark/django-encrypted-model-fields/blob/main/CONTRIBUTING.md)
-for how to propose changes, and
+for how to propose changes,
 [SECURITY.md](https://github.com/lanshark/django-encrypted-model-fields/blob/main/SECURITY.md)
-for reporting vulnerabilities privately.
+for reporting vulnerabilities privately, and the
+[Code of Conduct](https://github.com/lanshark/django-encrypted-model-fields/blob/main/CODE_OF_CONDUCT.md)
+that everyone taking part is expected to follow.
 
 The project uses [uv](https://docs.astral.sh/uv/) and
 [pre-commit](https://pre-commit.com/):
@@ -204,6 +206,19 @@ local PostgreSQL server:
 
 `mysqlclient` (the `mysql` group) is built from source, so it needs the MySQL
 or MariaDB client headers and `pkg-config` installed.
+
+### Automated updates
+
+Dependabot opens weekly pull requests for GitHub Actions and Python
+dependencies. A weekly workflow (`pre-commit-autoupdate.yml`, also runnable
+by hand from the Actions tab) runs `pre-commit autoupdate` and opens a pull
+request when a hook has a new release.
+
+That workflow needs a repository secret named `AUTOUPDATE_PAT`: a
+fine-grained personal access token for this repository only, with
+Contents and Pull requests set to read and write. Without it, the
+workflow fails at the pull request step. A pull request opened with the
+default `GITHUB_TOKEN` would not trigger CI, which is why a token is used.
 
 ### Releasing
 

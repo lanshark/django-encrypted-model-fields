@@ -6,6 +6,9 @@
       (`SECURITY.md`) with private vulnerability reporting through
       GitHub, issue templates, and a pull request template.
     - Update the copyright years in `LICENSE`.
+    - Add a code of conduct (Contributor Covenant 2.1).
+    - A weekly workflow opens a pull request when a pre-commit hook has a
+      new release.
 
 - 0.8.0 - CI on SQLite, PostgreSQL, and MySQL; PyPI publishing
   - Upgrading from PyPI: 0.7.0 was released on GitHub only, so this is

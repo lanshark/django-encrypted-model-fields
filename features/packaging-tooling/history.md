@@ -725,6 +725,61 @@ Verification:
   API).
 - `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
 
+### 2026-12-11 - Code of conduct; issue #5: pre-commit autoupdate
+
+Prompt:
+
+> I confirmed the new issue templates. Add the code of conduct and start work on
+> issue #5.
+
+Intent:
+
+- The maintainer confirmed on GitHub's "New issue" page that the four issue forms
+  from issue #6 appear (checked signed in; it could not be checked anonymously).
+- Add `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1) so GitHub's community profile
+  is complete. Enforcement contact: the maintainer's email address, which the
+  maintainer chose to publish.
+- Issue #5: add `.github/workflows/pre-commit-autoupdate.yml` per the "Repository
+  and release tooling (1.0.0)" requirement: weekly and on demand, runs
+  `pre-commit autoupdate`, and opens or updates a pull request with
+  `peter-evans/create-pull-request` using the `AUTOUPDATE_PAT` secret; hooks only
+  (Dependabot updates actions); not in forks; actions pinned to SHAs.
+- Two commits on one branch: the code of conduct, then issue #5.
+
+Affected documents:
+
+- `features/packaging-tooling/feature.md`, `docs/architecture.md`, `README.md`,
+  `CONTRIBUTING.md`, `CHANGELOG.md`
+
+Implementation summary:
+
+- Commit 1, code of conduct: `CODE_OF_CONDUCT.md` is the Contributor Covenant 2.1
+  text downloaded from contributor-covenant.org, with `[INSERT CONTACT METHOD]`
+  replaced by the maintainer's email address. Linked from `CONTRIBUTING.md` and the
+  README Development section; CHANGELOG "Unreleased", architecture layout and
+  Decided Changes, and `feature.md` requirement and community-profile criterion
+  updated.
+- Commit 2, issue #5: `.github/workflows/pre-commit-autoupdate.yml` (Mondays 06:00
+  UTC and `workflow_dispatch`; `contents: read`; skipped outside `lanshark`'s
+  repository). Steps: checkout (no persisted credentials), setup-uv,
+  `uv sync --locked`, `uv run --no-sync pre-commit autoupdate`, then
+  `peter-evans/create-pull-request` v8.1.3 (pinned SHA) with `AUTOUPDATE_PAT`,
+  `add-paths: .pre-commit-config.yaml`, branch `update/pre-commit-autoupdate`,
+  `delete-branch: true`. Unlike django-copier's: weekly instead of nightly, no
+  action-pin script (Dependabot), actions pinned to SHAs, and no labels (the
+  repository has no dependencies label).
+- README "Automated updates" section (Dependabot, the autoupdate workflow, and how
+  to create `AUTOUPDATE_PAT`); CHANGELOG, architecture, and `feature.md` updated.
+
+Verification:
+
+- `actionlint`: no problems; every `uses:` in `.github/workflows/` pinned to a SHA.
+- `pre-commit autoupdate` run on a copy of `.pre-commit-config.yaml`: all three hook
+  repositories already up to date, so the first run will open no pull request.
+- Not run on GitHub yet: the workflow can be started by hand once it is on `main`,
+  and it needs the `AUTOUPDATE_PAT` secret.
+- `uv run pre-commit run --all-files`: all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.
