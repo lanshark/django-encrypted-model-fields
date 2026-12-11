@@ -1,4 +1,5 @@
 import django.db.models
+from django.core.serializers.json import DjangoJSONEncoder
 
 from encrypted_model_fields import fields
 
@@ -16,6 +17,14 @@ class TestModel(django.db.models.Model):
     enc_small_integer_field = fields.EncryptedSmallIntegerField(null=True)
     enc_positive_small_integer_field = fields.EncryptedPositiveSmallIntegerField(null=True)
     enc_big_integer_field = fields.EncryptedBigIntegerField(null=True)
+    enc_positive_big_integer_field = fields.EncryptedPositiveBigIntegerField(null=True)
+    enc_decimal_field = fields.EncryptedDecimalField(max_digits=5, decimal_places=2, null=True)
+    enc_float_field = fields.EncryptedFloatField(null=True)
+    enc_uuid_field = fields.EncryptedUUIDField(null=True)
+    enc_url_field = fields.EncryptedURLField(null=True)
+    enc_time_field = fields.EncryptedTimeField(null=True)
+    enc_json_field = fields.EncryptedJSONField(null=True)
+    enc_json_encoder_field = fields.EncryptedJSONField(encoder=DjangoJSONEncoder, null=True)
 
     def __str__(self) -> str:
         return f"TestModel {self.pk}"

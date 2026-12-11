@@ -1,6 +1,13 @@
 # django-encrypted-model-field Changelog
 
 - Unreleased
+  - New fields:
+    - `EncryptedDecimalField`, `EncryptedFloatField`,
+      `EncryptedUUIDField`, `EncryptedURLField`, `EncryptedTimeField`,
+      and `EncryptedPositiveBigIntegerField`. Decimal values are rounded
+      to `decimal_places` when saved, as a `DecimalField` column does.
+    - `EncryptedJSONField`, stored as JSON text with the field's encoder
+      and decoder; it works on databases without JSON support.
   - Packaging and development:
     - Add a contributing guide (`CONTRIBUTING.md`), a security policy
       (`SECURITY.md`) with private vulnerability reporting through

@@ -70,10 +70,26 @@ limits the value in model and form validation only. It doesn't size the
 database column, and changing it doesn't create a migration.
 
 Available fields: `EncryptedCharField`, `EncryptedTextField`,
-`EncryptedEmailField`, `EncryptedDateField`, `EncryptedDateTimeField`,
+`EncryptedEmailField`, `EncryptedURLField`, `EncryptedUUIDField`,
+`EncryptedDateField`, `EncryptedDateTimeField`, `EncryptedTimeField`,
 `EncryptedBooleanField`, `EncryptedIntegerField`,
 `EncryptedPositiveIntegerField`, `EncryptedSmallIntegerField`,
-`EncryptedPositiveSmallIntegerField`, and `EncryptedBigIntegerField`.
+`EncryptedPositiveSmallIntegerField`, `EncryptedBigIntegerField`,
+`EncryptedPositiveBigIntegerField`, `EncryptedDecimalField`,
+`EncryptedFloatField`, and `EncryptedJSONField`.
+
+`EncryptedDecimalField` stores values rounded to its `decimal_places`, so
+they load exactly as a plain `DecimalField` returns them: with
+`decimal_places=2`, `Decimal("1.5")` loads as `Decimal("1.50")`. A value
+with more digits than `max_digits` allows raises
+`decimal.InvalidOperation` on save; model and form validation report it
+first.
+
+`EncryptedJSONField` stores its value as JSON text, using the field's
+`encoder` and `decoder` arguments as `JSONField` does; pass
+`encoder=DjangoJSONEncoder` to store dates and `Decimal` values. `None`
+is stored as SQL NULL. Key lookups such as `data__key` are not
+available, and the database does not need JSON support.
 
 ### Rotating keys
 

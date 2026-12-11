@@ -503,6 +503,140 @@ Verification:
 - The three in-page links match existing README headings.
 - `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
 
+### 2026-12-11 - New field types: plan and step 0
+
+Prompt:
+
+> Start work on the new field types. (Plan approved step by step: step 0 documents,
+> step 1 adds Decimal, Float, UUID, URL, Time, and PositiveBigInteger, step 2 adds
+> JSON. Decimal values are rounded to `decimal_places` on save; JSON is stored as
+> `json.dumps` text with the field's encoder and decoder.)
+
+Intent:
+
+- Add `EncryptedDecimalField`, `EncryptedFloatField`, `EncryptedUUIDField`,
+  `EncryptedURLField`, `EncryptedTimeField`, `EncryptedPositiveBigIntegerField`, and
+  `EncryptedJSONField` for 1.0.0.
+- Prototype (scratch script, no package change): the first six round-trip through
+  the existing `EncryptedMixin` save path (`str(get_prep_value(value))`) and load
+  path (`to_python(text)`). JSON does not: `str()` writes the Python repr
+  (`{'a': None, ...}`) and loading returns the text.
+
+Affected documents:
+
+- `features/encrypted-fields/feature.md`
+- `features/encrypted-fields/adr/0004-store-decimal-and-json-values.md` (new)
+- `docs/architecture.md` (`docs/vision.md` already lists the types for 1.0.0)
+
+Implementation summary:
+
+- Step 0 (documentation only): `feature.md` "New field types (Planned, 1.0.0)"
+  requirements and four "(1.0.0)" acceptance criteria; feature ADR 0004 (Decimal
+  rounded with `format_number`; JSON stored as `json.dumps` text with the field's
+  encoder and decoder, `None` as SQL NULL, no top-level JSON `null`, JSON support
+  check skipped); `docs/architecture.md` Decided Changes entry.
+
+Verification:
+
+- Checked in Django 6.1's source: `BaseDatabaseOperations.adapt_decimalfield_value`
+  returns the value unchanged (rounding happens in the column or the SQLite
+  converter); `format_number(Decimal("1.5"), 5, 2)` gives `"1.50"` and
+  `format_number(Decimal("999.999"), 5, 2)` raises `InvalidOperation`;
+  `JSONField.get_db_prep_save` stores `None` as SQL NULL; PostgreSQL's
+  `adapt_json_value` returns psycopg `Jsonb`.
+- Documentation only; `uv run pre-commit run --all-files` passes.
+
+### 2026-12-11 - New field types: step 1
+
+Prompt:
+
+> Commit, start step 1.
+
+Intent:
+
+- Add `EncryptedDecimalField`, `EncryptedFloatField`, `EncryptedUUIDField`,
+  `EncryptedURLField`, `EncryptedTimeField`, and `EncryptedPositiveBigIntegerField`
+  as specified in `feature.md` and feature ADR 0004, with test model fields, a
+  migration, and tests on SQLite, PostgreSQL, and MySQL.
+
+Implementation summary:
+
+- `encrypted_model_fields/fields.py`: `EncryptedMixin.get_db_prep_save` encrypts
+  `self._to_db_plaintext(value)`, a new hook that returns `str(value)` (the
+  counterpart of `_from_db_plaintext`). New classes: `EncryptedPositiveBigIntegerField`
+  (with `EncryptedNumberMixin`), `EncryptedDecimalField` (overrides
+  `_to_db_plaintext` with Django's `format_number(value, max_digits,
+  decimal_places)`), `EncryptedFloatField`, `EncryptedUUIDField`,
+  `EncryptedURLField`, and `EncryptedTimeField`.
+- `testapp/models.py`: six nullable fields (`enc_decimal_field` is
+  `max_digits=5, decimal_places=2`); migration `0003_new_field_types`.
+- `testapp/test_new_field_types.py` (new, 15 tests): edge-value round trips with
+  type checks, `nan`, `None` (SQL NULL), raw columns encrypted with the expected
+  plaintext, string input conversion, Decimal rounding and digit limits, URL and
+  UUID validation, URL `max_length` validated but not migrated, text columns, model
+  forms, lookups rejected and `isnull` working.
+- `testapp/test_integer_ranges.py`: `enc_positive_big_integer_field` added to the
+  limits table. `testapp/tests.py`: `test_raw_value` sets the new fields, since it
+  checks that every column is encrypted.
+- `feature.md` requirements no longer "(Planned)" except JSON; README field list
+  and a Decimal note; CHANGELOG "Unreleased".
+
+Verification:
+
+- `uv run pytest`: 64 passed (SQLite, Python 3.15, Django 6.1).
+- PostgreSQL 18 with Python 3.15 and Django 6.1: 64 passed. PostgreSQL 14 with
+  Python 3.10 and Django 5.2 (CI's lowest combination; Django 6.1 needs PostgreSQL
+  15+): 64 passed.
+- MySQL 8.0 with Python 3.10 and Django 5.2, and MySQL 8.4 with Python 3.14 and
+  Django 6.1, in podman containers: 64 passed each.
+- Django 5.2 emits one `RemovedInDjango60Warning` from the model form test: Django's
+  own notice that `forms.URLField` will default to `https`, raised for any
+  `URLField` model form; not from this package.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
+### 2026-12-11 - New field types: step 2
+
+Prompt:
+
+> Commit, start step 2.
+
+Intent:
+
+- Add `EncryptedJSONField` as specified in `feature.md` and feature ADR 0004: store
+  `json.dumps` text with the field's encoder, load with `json.loads` and its decoder,
+  `None` as SQL NULL, lookups rejected, no database JSON support required.
+
+Implementation summary:
+
+- `encrypted_model_fields/fields.py`: `EncryptedJSONField(EncryptedMixin, JSONField)`
+  overrides `_to_db_plaintext` (`json.dumps(value, cls=self.encoder)`),
+  `_from_db_plaintext` (`json.loads(value, cls=self.decoder)`), and
+  `_check_supported` (returns no errors). `None` stays SQL NULL through the mixin's
+  `get_db_prep_save`; lookups and key transforms are rejected by the mixin's
+  `get_lookup` and `get_transform`, which come first in the MRO. Django 5.2 and 6.1
+  `JSONField` have no `get_prep_value` override and name the check
+  `_check_supported`.
+- `testapp/models.py`: `enc_json_field` and `enc_json_encoder_field`
+  (`encoder=DjangoJSONEncoder`); migration `0004_json_field`.
+- `testapp/test_json_field.py` (new, 12 tests): documents round-trip with their
+  types (including falsy `False`, `0`, `""`, and nested `null`), `None` as SQL NULL,
+  the stored value is encrypted `json.dumps` text, encoder used, unserializable
+  values rejected by validation and on save, decoder used, encoder and decoder kept
+  in `deconstruct()`, exact/key/`has_key`/`contains` lookups raise, `isnull` works,
+  no check error when the database lacks JSON support, model form.
+- `testapp/tests.py`: `test_raw_value` sets both JSON fields.
+- `feature.md` (no "(Planned)" requirements left; status), `docs/architecture.md`
+  (done), README (field list and a JSON note), CHANGELOG "Unreleased".
+
+Verification:
+
+- `uv run pytest`: 76 passed (SQLite, Python 3.15, Django 6.1).
+- PostgreSQL 14 (Python 3.10, Django 5.2) and 18 (Python 3.15, Django 6.1): 76 passed
+  each. MySQL 8.0 (Python 3.10, Django 5.2) and 8.4 (Python 3.14, Django 6.1), in
+  podman containers: 76 passed each. The only warning is Django 5.2's
+  `forms.URLField` notice noted in step 1.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

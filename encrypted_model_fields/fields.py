@@ -1,5 +1,6 @@
 import base64
 import itertools
+import json
 
 import cryptography.fernet
 import django.db.models
@@ -8,6 +9,7 @@ from django.core import checks, validators
 from django.core.exceptions import FieldError, ImproperlyConfigured
 from django.core.signals import setting_changed
 from django.db.backends.base.operations import BaseDatabaseOperations
+from django.db.backends.utils import format_number
 from django.dispatch import receiver
 from django.utils import timezone
 from django.utils.functional import cached_property
@@ -195,7 +197,11 @@ class EncryptedMixin:
         if value is None:
             return value
         # decode the encrypted value to a unicode string, else this breaks in pgsql
-        return (encrypt_str(str(value))).decode("utf-8")
+        return (encrypt_str(self._to_db_plaintext(value))).decode("utf-8")
+
+    def _to_db_plaintext(self, value) -> str:
+        """Convert a prepared, non-None Python value to the text that is encrypted."""
+        return str(value)
 
     def get_internal_type(self):
         return "TextField"
@@ -296,5 +302,47 @@ class EncryptedPositiveSmallIntegerField(EncryptedNumberMixin, django.db.models.
     pass
 
 
+class EncryptedPositiveBigIntegerField(EncryptedNumberMixin, django.db.models.PositiveBigIntegerField):
+    pass
+
+
 class EncryptedBigIntegerField(EncryptedNumberMixin, django.db.models.BigIntegerField):
     pass
+
+
+class EncryptedDecimalField(EncryptedMixin, django.db.models.DecimalField):
+    def _to_db_plaintext(self, value) -> str:
+        # A numeric column rounds to decimal_places; a text column does not. Round
+        # the way Django formats decimals, so loaded values match DecimalField.
+        # See features/encrypted-fields/adr/0004-store-decimal-and-json-values.md.
+        return format_number(value, self.max_digits, self.decimal_places)
+
+
+class EncryptedFloatField(EncryptedMixin, django.db.models.FloatField):
+    pass
+
+
+class EncryptedUUIDField(EncryptedMixin, django.db.models.UUIDField):
+    pass
+
+
+class EncryptedURLField(EncryptedMixin, django.db.models.URLField):
+    pass
+
+
+class EncryptedTimeField(EncryptedMixin, django.db.models.TimeField):
+    pass
+
+
+class EncryptedJSONField(EncryptedMixin, django.db.models.JSONField):
+    # Stored as JSON text with the field's encoder and decoder, not the backend's
+    # JSON adaptation. See features/encrypted-fields/adr/0004-store-decimal-and-json-values.md.
+    def _to_db_plaintext(self, value) -> str:
+        return json.dumps(value, cls=self.encoder)
+
+    def _from_db_plaintext(self, value, connection):
+        return json.loads(value, cls=self.decoder)
+
+    def _check_supported(self, databases):
+        # The column is text, so the database does not need JSON support.
+        return []

@@ -1,4 +1,6 @@
 import datetime
+import decimal
+import uuid
 from unittest import mock
 
 import cryptography.fernet
@@ -98,6 +100,14 @@ class TestModelTestCase(TestCase):
         inst.enc_small_integer_field = 123456789
         inst.enc_positive_small_integer_field = 123456789
         inst.enc_big_integer_field = 9223372036854775807
+        inst.enc_positive_big_integer_field = 9223372036854775807
+        inst.enc_decimal_field = decimal.Decimal("123.45")
+        inst.enc_float_field = 1.5
+        inst.enc_uuid_field = uuid.UUID("12345678-1234-5678-1234-567812345678")
+        inst.enc_url_field = "https://example.com/"
+        inst.enc_time_field = datetime.time(1, 2, 3)
+        inst.enc_json_field = {"a": [1, None]}
+        inst.enc_json_encoder_field = {"when": datetime.date(2020, 1, 2)}
         inst.save()
 
         d = models.TestModel.objects.values()[0]
