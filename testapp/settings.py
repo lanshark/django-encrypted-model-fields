@@ -67,8 +67,6 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = "testapp.wsgi.application"
-
 
 DATABASES = {
     "default": {

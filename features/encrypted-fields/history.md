@@ -297,6 +297,52 @@ Verification:
   tests; `pyproject.toml` now ignores DJ008 in `testapp/test_*.py`. Hooks pass on the
   staged files.
 
+### 2026-12-10 - Step 9: remove dead code, correct the README
+
+Prompt:
+
+> Commit, start step 9.
+
+Intent:
+
+- Remove `calc_encrypted_length`, `EncryptedNumberMixin.max_length`, the empty
+  `encrypted_model_fields/settings.py`, the root `wsgi.py` (and the
+  `WSGI_APPLICATION` setting that pointed at a module that does not exist), and
+  `.travis.yml`.
+- README: correct the `max_length` claim, remove the dead Travis badge, fix the
+  install snippet, and replace the Development section (pyenv, a missing
+  `requirements/dev.txt`, end-of-life Pythons) with the uv and pre-commit workflow.
+
+Affected documents:
+
+- `README.md`
+- `docs/architecture.md` (Repository Layout, Conventions, Decided Changes)
+- `features/encrypted-fields/feature.md`
+
+Implementation summary:
+
+- Removed `calc_encrypted_length` and `EncryptedNumberMixin.max_length` from
+  `fields.py` (neither was used: Django sets `max_length` on each field instance), the
+  empty `encrypted_model_fields/settings.py`, the root `wsgi.py`, the
+  `WSGI_APPLICATION` setting in `testapp/settings.py`, and `.travis.yml`.
+- `README.md`: removed the travis-ci.org badge; the install snippet is a plain code
+  block with the supported versions; replaced the `max_length` claim with how storage
+  and validation actually work and listed the available fields; added a short
+  "Rotating keys" section documenting the existing list-of-keys behavior and when an
+  old key can be removed; replaced the Development section with uv and pre-commit
+  commands, including the note that pre-commit only checks tracked files.
+- `docs/architecture.md`: layout and CI convention updated; Decided Changes marks the
+  dead-code item done.
+
+Verification:
+
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass; ruff format
+  removed a leftover blank line in `testapp/settings.py`.
+- `uv run python manage.py test`: 44 tests pass; Python 3.10 with Django 5.2 and
+  cryptography 42.0.0 (lowest-direct): 44 tests pass; `manage.py check`: no issues.
+- `uv build`: the wheel contains `__init__.py`, `fields.py`, and the management
+  command only.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

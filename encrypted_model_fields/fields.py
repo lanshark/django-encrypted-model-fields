@@ -82,12 +82,6 @@ def decrypt_str(t):
     return _get_cached_crypter().decrypt(t.encode("utf-8")).decode("utf-8")
 
 
-def calc_encrypted_length(n):
-    # calculates the characters necessary to hold an encrypted string of
-    # n bytes
-    return len(encrypt_str("a" * n))
-
-
 class DecryptionError(Exception):
     """A stored value could not be decrypted with any configured key.
 
@@ -269,8 +263,6 @@ class EncryptedBooleanField(EncryptedMixin, django.db.models.BooleanField):
 
 
 class EncryptedNumberMixin(EncryptedMixin):
-    max_length = 20
-
     @cached_property
     def validators(self):
         # These validators can't be added at field initialization time since

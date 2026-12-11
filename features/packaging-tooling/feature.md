@@ -55,7 +55,8 @@ Release (0.8.x, not part of the current work):
 - A GitHub Actions workflow runs when a GitHub release is published: it builds with
   `uv build`, tests the built package, and publishes with `uv publish` using PyPI
   trusted publishing, in a protected `pypi` environment.
-- CI on GitHub Actions replaces `.travis.yml` (tracked in `docs/architecture.md`).
+- CI on GitHub Actions (tracked in `docs/architecture.md`). The defunct `.travis.yml`
+  was removed in 0.7.0.
 
 ## Acceptance Criteria
 

@@ -1,7 +1,5 @@
 # Django Encrypted Model Fields
 
-[![image](https://travis-ci.org/lanshark/django-encrypted-model-fields.png)](https://travis-ci.org/lanshark/django-encrypted-model-fields)
-
 ## About
 
 This is a fork of
@@ -38,7 +36,9 @@ encrypted or decrypted, not when `encrypted_model_fields` is imported.
 
 ## Getting Started
 
-> $ pip install django-encrypted-model-fields
+Requires Python 3.10+ and Django 5.2 or later.
+
+    pip install django-encrypted-model-fields
 
 Add "encrypted_model_fields" to your INSTALLED_APPS setting like this:
 
@@ -63,11 +63,28 @@ the `encrypted_model_fields` module:
     class EncryptedFieldModel(models.Model):
         encrypted_char_field = EncryptedCharField(max_length=100)
 
-For fields that require `max_length` to be specified, the `Encrypted`
-variants of those fields will automatically increase the size of the
-database field to hold the encrypted form of the content. For example, a
-3 character CharField will automatically specify a database field size
-of 100 characters when `EncryptedCharField(max_length=3)` is specified.
+Every encrypted field is stored in a text column, whatever its Python
+type, because the encrypted form is much longer than the value. On fields
+that take `max_length`, such as `EncryptedCharField(max_length=3)`, it
+limits the value in model and form validation only. It doesn't size the
+database column, and changing it doesn't create a migration.
+
+Available fields: `EncryptedCharField`, `EncryptedTextField`,
+`EncryptedEmailField`, `EncryptedDateField`, `EncryptedDateTimeField`,
+`EncryptedBooleanField`, `EncryptedIntegerField`,
+`EncryptedPositiveIntegerField`, `EncryptedSmallIntegerField`,
+`EncryptedPositiveSmallIntegerField`, and `EncryptedBigIntegerField`.
+
+### Rotating keys
+
+`FIELD_ENCRYPTION_KEY` can also be a list of keys. The first key encrypts
+new values, and every key can decrypt:
+
+    FIELD_ENCRYPTION_KEY = [NEW_KEY, OLD_KEY]
+
+Records are re-encrypted with the first key when they are saved. Remove
+the old key only after every record has been saved again; otherwise
+loading the remaining records raises `DecryptionError`.
 
 ## Querying Encrypted Fields
 
@@ -112,24 +129,16 @@ save every record, then remove the setting. Values that *are* encrypted
 but can't be decrypted still raise `DecryptionError`, so a wrong key
 can't cause data to be encrypted twice.
 
-## Development Environment
+## Development
 
-Added Tox for testing with different versions of Django and Python. To get started:
-pip install -r requirements/dev.txt
+The project uses [uv](https://docs.astral.sh/uv/) and
+[pre-commit](https://pre-commit.com/):
 
-using `pyenv` add the requisite python interpreters::
-pyenv install 3.6.15
+    uv sync                               # create .venv with the dev tools
+    uv run pre-commit install             # run the checks on every commit
+    uv run python manage.py test          # run the tests (testapp settings)
+    uv run pre-commit run --all-files     # lint, format, and other checks
+    uv build                              # build the wheel and sdist
 
-pyenv install 3.7.12
-
-pyenv install 3.8.12
-
-pyenv install 3.9.10
-
-pyenv install 3.10.2
-
-Add the requisite versions to the local version::
-pyenv local 3.6.15 3.7.12 3.8.12 3.9.10 3.10.2
-
-Run `tox`::
-tox
+Add new files with `git add` before running pre-commit: it only checks
+files that git tracks.

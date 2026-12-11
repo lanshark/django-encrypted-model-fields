@@ -190,6 +190,38 @@ Verification:
   Python 3.10 / Django 5.2 / cryptography 42.0.0 (lowest-direct); every
   pre-commit hook passes on all files.
 
+### 2026-12-10 - Step 9: remove dead code, correct the README
+
+Prompt:
+
+> Commit, start step 9.
+
+Intent:
+
+- Remove `calc_encrypted_length`, `EncryptedNumberMixin.max_length`, the empty
+  `encrypted_model_fields/settings.py`, the root `wsgi.py` (and the
+  `WSGI_APPLICATION` setting that pointed at a module that does not exist), and
+  `.travis.yml`.
+- README: correct the `max_length` claim, remove the dead Travis badge, fix the
+  install snippet, and replace the Development section (pyenv, a missing
+  `requirements/dev.txt`, end-of-life Pythons) with the uv and pre-commit workflow.
+
+Affected documents:
+
+- `README.md`
+- `docs/architecture.md` (Repository Layout, Conventions, Decided Changes)
+- `features/packaging-tooling/feature.md` (CI: `.travis.yml` removed ahead of 0.8.x)
+
+Implementation summary:
+
+- `.travis.yml` removed (travis-ci.org no longer runs builds); CI comes with the
+  0.8.x GitHub Actions work. Full details of this step are in
+  `features/encrypted-fields/history.md`.
+
+Verification:
+
+- See `features/encrypted-fields/history.md` (step 9).
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

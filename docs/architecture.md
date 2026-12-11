@@ -91,7 +91,6 @@ Fernet decrypt → wrapped field's `to_python` → Python value.
 ├── encrypted_model_fields/  # the distributed package
 │   ├── __init__.py          # __version__, read from installed package metadata
 │   ├── fields.py            # key handling, EncryptedMixin, all field classes
-│   ├── settings.py          # empty
 │   └── management/commands/generate_encryption_key.py
 ├── testapp/                 # Django app used only by the test suite
 │   ├── models.py            # TestModel with one field of each encrypted type
@@ -100,11 +99,9 @@ Fernet decrypt → wrapped field's `to_python` → Python value.
 │   ├── test_key_settings.py # FIELD_ENCRYPTION_KEY parsing tests
 │   └── tests.py             # round-trip, raw storage, rotation, validation tests
 ├── manage.py                # runs with DJANGO_SETTINGS_MODULE=testapp.settings
-├── wsgi.py                  # leftover project file; not used by the tests (inferred)
 ├── pyproject.toml           # [project] metadata, uv_build backend, dev dependency group
 ├── uv.lock
 ├── tox.ini                  # Python × Django test matrix
-├── .travis.yml              # legacy CI configuration (no longer runs)
 ├── .pre-commit-config.yaml  # file checks, ruff, uv-lock, makemigrations --check
 ├── .git-blame-ignore-revs   # formatting commits skipped by git blame
 ├── .coveragerc
@@ -140,12 +137,12 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
 - **New field types.** Decimal, Float, JSON, UUID, URL, Time, PositiveBigInteger.
 - **Supported versions** (packaging metadata done in step 2). Django 5.2 LTS and every newer supported release, on
   Python 3.10+ (each Django release sets its own Python minimum).
-- **CI.** GitHub Actions replaces Travis. It runs the Python × Django matrix against
+- **CI.** GitHub Actions replaces Travis (`.travis.yml` removed in step 9). It runs the Python × Django matrix against
   SQLite, PostgreSQL, and MySQL.
 - **Fixed integer ranges.** Integer field validators use the standard limits for each
   field type, the same on every supported backend, instead of asking the default
   database connection. This works in multi-database projects.
-- **Dead code removed.** Delete `calc_encrypted_length`,
+- **Dead code removed** (done in step 9, 2026-12-10). Delete `calc_encrypted_length`,
   `EncryptedNumberMixin.max_length`, the empty `encrypted_model_fields/settings.py`,
   the root `wsgi.py`, and `.travis.yml`. Correct the README: encrypted columns are
   always text, and `max_length` applies only to validation.
@@ -190,8 +187,8 @@ The agent development flow is defined in `docs/ai/workflow.md`.
   or a list or tuple of keys with the newest first.
 - **Schema.** Encrypted columns are always text. Changing an encrypted field's
   `max_length` does not produce a migration.
-- **CI.** None is active now: `.travis.yml` targets the retired travis-ci.org, and the
-  project has moved to GitHub. GitHub Actions is decided (see Decided Changes).
+- **CI.** None is active now (the Travis configuration was removed); GitHub Actions
+  arrives in 0.8.x.
 
 ## Open Architecture Questions
 
