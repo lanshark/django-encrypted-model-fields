@@ -32,8 +32,8 @@ Packaging (0.7.0):
   `encrypted_model_fields.__version__` is read from installed metadata with
   `importlib.metadata`.
 - The built wheel and sdist contain the `encrypted_model_fields` package, `LICENSE`,
-  and `README.md`. Test modules are not shipped in the wheel (inferred requirement;
-  `encrypted_model_fields/tests.py` moves into the test app or is excluded).
+  and `README.md`. Test modules are not shipped in the wheel:
+  `encrypted_model_fields/tests.py` moves into the test app.
 
 Tooling (0.7.0):
 
@@ -66,7 +66,8 @@ Release (0.8.x, not part of the current work):
 - `uv sync` followed by `uv run python manage.py test` passes on Python 3.12 with
   Django 6.x.
 - `uv run pre-commit run --all-files` passes on a clean checkout.
-- No file in the repository references Poetry.
+- No build or configuration file references Poetry (history in the CHANGELOG and
+  ADRs may).
 
 ## Constraints
 

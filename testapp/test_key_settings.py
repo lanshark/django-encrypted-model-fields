@@ -3,7 +3,7 @@ from django.core.exceptions import ImproperlyConfigured
 
 import cryptography.fernet
 
-from . import fields
+from encrypted_model_fields import fields
 
 
 class TestSettings(TestCase):

@@ -39,6 +39,64 @@ Verification:
 
 - Documentation only; no code changed.
 
+### 2026-12-10 - Step 2: convert from Poetry to uv
+
+Prompt:
+
+> Commit, start step 2.
+
+Intent:
+
+- Rewrite `pyproject.toml` with `[project]` metadata and the `uv_build` backend;
+  update dependency bounds and classifiers; move development tools to
+  `[dependency-groups]`.
+- Replace `poetry.lock` with `uv.lock`; read `__version__` from installed metadata.
+- Remove `mock` and `django-coverage`; keep the package's own tests out of the
+  wheel by moving them into the test app.
+- Narrow the acceptance criterion "No file in the repository references Poetry" to
+  build and configuration files: the CHANGELOG and ADRs legitimately mention Poetry
+  as history.
+
+Affected documents:
+
+- `features/packaging-tooling/feature.md`
+- `features/packaging-tooling/history.md`
+- `docs/architecture.md` (Repository Layout, Conventions, Decided Changes)
+
+Implementation summary:
+
+- `pyproject.toml`: `[project]` metadata with PEP 639 `license = "MIT"` and
+  `license-files`; `requires-python = ">=3.10"`; `Django>=5.2,<7`,
+  `cryptography>=42`; classifiers for Python 3.10–3.14 and Django 5.2, 6.0, 6.1.
+  Dropped the License classifier (replaced by the license expression) and the
+  redundant POSIX/Unix classifiers. `[project.urls]` adds a Changelog link.
+  `[dependency-groups].dev` holds `flake8` until ruff replaces it in step 3.
+  Build backend `uv_build>=0.13.6,<0.14` with a flat layout (`module-root = ""`) and
+  `CHANGELOG.md` included in the sdist.
+- `poetry.lock` removed; `uv.lock` added. `.venv` added to `.gitignore`.
+- `encrypted_model_fields/__init__.py` reads `__version__` with
+  `importlib.metadata`, falling back to `"0.0.0"` when the package is not installed.
+- `testapp/tests.py` uses `unittest.mock`; `django_coverage` removed from
+  `testapp/settings.py`.
+- `encrypted_model_fields/tests.py` moved to `testapp/test_key_settings.py`
+  (absolute import), so it is no longer shipped.
+
+Verification:
+
+- `uv sync` + `uv run python manage.py test`: 13 tests pass on CPython 3.15.1 (the
+  interpreter uv selected) with Django 6.1.4.
+- `uv run --isolated --python 3.10 --resolution lowest-direct python manage.py test`:
+  13 tests pass on Python 3.10.22 with Django 5.2 and cryptography 42.0.0, the lowest
+  versions the bounds allow.
+- `__version__` prints `0.6.5` from installed metadata.
+- `uv build`: wheel contains only the `encrypted_model_fields` package and
+  `LICENSE`; sdist adds `README.md`, `CHANGELOG.md`, and `pyproject.toml.orig`
+  (uv_build keeps the original next to its normalized `pyproject.toml`). Metadata
+  shows `License-Expression: MIT`, the dependency bounds, and the project URLs.
+- `makemigrations --check`: no changes. flake8: only the existing F401 in
+  `testapp/admin.py`.
+- No build or configuration file references Poetry.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

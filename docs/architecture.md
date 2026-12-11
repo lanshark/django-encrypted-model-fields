@@ -78,20 +78,20 @@ Fernet decrypt → wrapped field's `to_python` → Python value.
 ├── .claude/skills/          # Claude Code skill symlinks -> features/<slug>
 ├── scripts/                 # new-feature.sh, link-agent-docs.sh
 ├── encrypted_model_fields/  # the distributed package
-│   ├── __init__.py          # __version__ (kept by hand, separate from pyproject.toml)
+│   ├── __init__.py          # __version__, read from installed package metadata
 │   ├── fields.py            # key handling, EncryptedMixin, all field classes
 │   ├── settings.py          # empty
-│   ├── tests.py             # key-setting tests (shipped inside the package)
 │   └── management/commands/generate_encryption_key.py
 ├── testapp/                 # Django app used only by the test suite
 │   ├── models.py            # TestModel with one field of each encrypted type
 │   ├── migrations/          # 0001_initial
 │   ├── settings.py          # test settings: SQLite, TIME_ZONE=UTC, fixed test key
+│   ├── test_key_settings.py # FIELD_ENCRYPTION_KEY parsing tests
 │   └── tests.py             # round-trip, raw storage, rotation, validation tests
 ├── manage.py                # runs with DJANGO_SETTINGS_MODULE=testapp.settings
 ├── wsgi.py                  # leftover project file; not used by the tests (inferred)
-├── pyproject.toml           # Poetry build (poetry-core); package metadata
-├── poetry.lock
+├── pyproject.toml           # [project] metadata, uv_build backend, dev dependency group
+├── uv.lock
 ├── tox.ini                  # Python × Django test matrix
 ├── .travis.yml              # legacy CI configuration (no longer runs)
 ├── .flake8, .coveragerc
@@ -123,7 +123,7 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
 - **Key rotation command.** A management command re-encrypts every encrypted field
   with the newest key via `MultiFernet.rotate()`, in batches.
 - **New field types.** Decimal, Float, JSON, UUID, URL, Time, PositiveBigInteger.
-- **Supported versions.** Django 5.2 LTS and every newer supported release, on
+- **Supported versions** (packaging metadata done in step 2). Django 5.2 LTS and every newer supported release, on
   Python 3.10+ (each Django release sets its own Python minimum).
 - **CI.** GitHub Actions replaces Travis. It runs the Python × Django matrix against
   SQLite, PostgreSQL, and MySQL.
@@ -134,7 +134,7 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
   `EncryptedNumberMixin.max_length`, the empty `encrypted_model_fields/settings.py`,
   the root `wsgi.py`, and `.travis.yml`. Correct the README: encrypted columns are
   always text, and `max_length` applies only to validation.
-- **Packaging with uv.** `pyproject.toml` uses the standard `[project]` table and the
+- **Packaging with uv** (done in step 2, 2026-12-10). `pyproject.toml` uses the standard `[project]` table and the
   `uv_build` backend; development tools live in `[dependency-groups]`; `uv.lock`
   replaces `poetry.lock`. The version is kept only in `pyproject.toml`, and
   `encrypted_model_fields.__version__` reads it with `importlib.metadata`. See
@@ -160,14 +160,16 @@ The agent development flow is defined in `docs/ai/workflow.md`.
 
 - Agent working rules and the feature/ADR conventions are defined in
   `docs/ai/workflow.md`; project-specific agent rules in `AGENTS.md`.
-- **Build and release.** Poetry (`poetry-core` backend) builds the sdist and wheel.
-  The version is set in both `pyproject.toml` and `encrypted_model_fields/__init__.py`;
-  update both and add a `CHANGELOG.md` entry for each release.
-- **Tests.** Django's test runner: `python manage.py test` (settings in
+- **Build and release.** `uv build` builds the sdist and wheel with the `uv_build`
+  backend; `uv sync` creates the development environment in `.venv`. The version is
+  set only in `pyproject.toml`; add a `CHANGELOG.md` entry for each release.
+  Supported: Python 3.10+ and Django 5.2 to 6.x (`requires-python`, dependency
+  bounds, and classifiers in `pyproject.toml`).
+- **Tests.** Django's test runner: `uv run python manage.py test` (settings in
   `testapp.settings`, SQLite). `tox` runs the Python × Django matrix in `tox.ini`.
   Tests that change keys must also reset `encrypted_model_fields.fields.CRYPTER`,
   because `override_settings` does not rebuild it.
-- **Lint.** `flake8 encrypted_model_fields testapp`, maximum line length 120
+- **Lint.** `uv run flake8 encrypted_model_fields testapp`, maximum line length 120
   (`.flake8`; migrations excluded).
 - **Configuration.** One setting, `FIELD_ENCRYPTION_KEY`: a urlsafe-base64 Fernet key,
   or a list or tuple of keys with the newest first.
