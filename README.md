@@ -129,6 +129,53 @@ save every record, then remove the setting. Values that *are* encrypted
 but can't be decrypted still raise `DecryptionError`, so a wrong key
 can't cause data to be encrypted twice.
 
+## Updating from 0.6.5 or Earlier
+
+Version 0.7.0 made silent failures into errors, so code that worked with
+0.6.5 can now raise. 0.7.0 was released on GitHub only; PyPI users get
+these changes when they upgrade from 0.6.5 to 0.8.0 or later. Before
+upgrading:
+
+1. **Check your versions.** 0.7.0 and later need Python 3.10+, Django
+   5.2+, and cryptography 42+.
+2. **Find unencrypted data.** If any encrypted field's column still holds
+   plaintext (for example, a column you switched to an encrypted field
+   without re-saving every row), loading those rows now raises
+   `DecryptionError` instead of returning the stored text. Set
+   `FIELD_ENCRYPTION_ALLOW_PLAINTEXT = True` until they are re-saved; see
+   [Migrating existing plaintext columns](#migrating-existing-plaintext-columns).
+3. **Check your keys.** A value that can't be decrypted with any key in
+   `FIELD_ENCRYPTION_KEY` now raises `DecryptionError` instead of being
+   returned as ciphertext. Keep every key that encrypted existing rows in
+   the list; see [Rotating keys](#rotating-keys).
+4. **Remove queries on encrypted fields.** Lookups other than `isnull`
+   (`filter`, `exclude`, `__icontains`, `__in`, transforms such as
+   `__year`) now raise `FieldError` instead of silently matching nothing.
+   Replace `filter(field=None)` with `filter(field__isnull=True)`, and
+   remove encrypted fields from admin `search_fields`, `list_filter`, and
+   `date_hierarchy`. See [Querying Encrypted Fields](#querying-encrypted-fields).
+5. **Run `manage.py check`.** It now warns about `unique=True`,
+   `db_index=True`, and `primary_key=True` on encrypted fields, which
+   can't work on encrypted values.
+6. **Check fixtures.** Values are decrypted only when loaded from the
+   database, so fixtures that contain ciphertext no longer load. Fixtures
+   made with `dumpdata` contain plaintext and are unaffected.
+7. **Update code that uses removed or changed internals:**
+   - Setting `encrypted_model_fields.fields.CRYPTER` no longer changes
+     the key. Set `FIELD_ENCRYPTION_KEY` instead, or use
+     `override_settings(FIELD_ENCRYPTION_KEY=...)` in tests.
+   - `calc_encrypted_length()` and the empty
+     `encrypted_model_fields.settings` module are removed.
+
+No data migration is needed. In particular, `EncryptedDateTimeField`
+values written by 0.6.5 on SQLite or MySQL read correctly; values saved
+from 0.7.0 on include their UTC offset.
+
+Upgrading to 0.8.0 also makes encrypted integer fields validate against
+the same range on every database. On SQLite and MySQL, forms and
+`full_clean()` may reject values they used to accept (see the
+[CHANGELOG](https://github.com/lanshark/django-encrypted-model-fields/blob/main/CHANGELOG.md)).
+
 ## Development
 
 The project uses [uv](https://docs.astral.sh/uv/) and
