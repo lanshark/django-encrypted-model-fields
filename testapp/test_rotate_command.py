@@ -184,3 +184,53 @@ class TestRotateEncryptionKeys(TestCase):
     def test_missing_key_is_a_command_error(self):
         with self.settings(FIELD_ENCRYPTION_KEY=None), self.assertRaisesMessage(CommandError, "FIELD_ENCRYPTION_KEY"):
             _rotate()
+
+
+class TestRotatePlaintext(TestCase):
+    def _create_plaintext(self) -> int:
+        """Create a row whose enc_char_field holds plaintext, as an unmigrated column would."""
+        with self.settings(FIELD_ENCRYPTION_KEY=KEY_A):
+            pk = models.TestModel.objects.create(**VALUES).pk
+        table = models.TestModel._meta.db_table
+        with connection.cursor() as cursor:
+            cursor.execute(f"UPDATE {table} SET enc_char_field = %s WHERE id = %s", ["plain value", pk])
+        return pk
+
+    def test_plaintext_is_encrypted_when_allowed(self):
+        pk = self._create_plaintext()
+        with self.settings(FIELD_ENCRYPTION_KEY=[KEY_B, KEY_A], FIELD_ENCRYPTION_ALLOW_PLAINTEXT=True):
+            out, err = _rotate("testapp.TestModel")
+        self.assertIn(
+            "testapp.TestModel.enc_char_field: 0 rotated, 0 already current, 0 changed during the run, "
+            "0 undecryptable, 1 plaintext encrypted",
+            out,
+        )
+        self.assertIn("testapp.TestModel.enc_text_field: 1 rotated", out)
+        self.assertEqual(err, "")
+        self.assertTrue(_decrypts_with(KEY_B, _stored(models.TestModel, pk, "enc_char_field")))
+        with self.settings(FIELD_ENCRYPTION_KEY=KEY_B):
+            self.assertEqual(models.TestModel.objects.get(pk=pk).enc_char_field, "plain value")
+
+    def test_plaintext_dry_run(self):
+        pk = self._create_plaintext()
+        with self.settings(FIELD_ENCRYPTION_KEY=[KEY_B, KEY_A], FIELD_ENCRYPTION_ALLOW_PLAINTEXT=True):
+            out, _ = _rotate("testapp.TestModel", dry_run=True)
+        self.assertIn("1 plaintext would be encrypted", out)
+        self.assertEqual(_stored(models.TestModel, pk, "enc_char_field"), "plain value")
+
+    def test_plaintext_is_undecryptable_when_not_allowed(self):
+        pk = self._create_plaintext()
+        with self.settings(FIELD_ENCRYPTION_KEY=[KEY_B, KEY_A]), self.assertRaises(CommandError):
+            out, _ = _rotate("testapp.TestModel")
+        self.assertEqual(_stored(models.TestModel, pk, "enc_char_field"), "plain value")
+
+    def test_undecryptable_token_is_not_treated_as_plaintext(self):
+        with self.settings(FIELD_ENCRYPTION_KEY=KEY_C):
+            pk = models.TestModel.objects.create(**VALUES).pk
+        before = _stored(models.TestModel, pk, "enc_char_field")
+        with (
+            self.settings(FIELD_ENCRYPTION_KEY=[KEY_B, KEY_A], FIELD_ENCRYPTION_ALLOW_PLAINTEXT=True),
+            self.assertRaisesMessage(CommandError, "could not be decrypted"),
+        ):
+            _rotate("testapp.TestModel")
+        self.assertEqual(_stored(models.TestModel, pk, "enc_char_field"), before)

@@ -179,8 +179,10 @@ encrypted field, set:
     FIELD_ENCRYPTION_ALLOW_PLAINTEXT = True
 
 With this setting, stored values that are not encrypted are returned as
-they are, and are encrypted the next time each record is saved. Load and
-save every record, then remove the setting. Values that *are* encrypted
+they are, and are encrypted the next time each record is saved. To
+encrypt them all at once, run `python manage.py rotate_encryption_keys`
+while the setting is on (it reports them as "plaintext encrypted"), then
+remove the setting. Values that *are* encrypted
 but can't be decrypted still raise `DecryptionError`, so a wrong key
 can't cause data to be encrypted twice.
 

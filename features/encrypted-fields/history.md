@@ -777,6 +777,37 @@ Verification:
   and the "and N more" suffix). PostgreSQL and MySQL run after step 3.
 - `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
 
+### 2026-12-11 - Key rotation command: step 3 (plaintext)
+
+Prompt:
+
+> (Continuing the approved plan, "run all steps".)
+
+Intent:
+
+- With `FIELD_ENCRYPTION_ALLOW_PLAINTEXT = True`, `rotate_encryption_keys` encrypts
+  stored values that are not Fernet tokens, using the same rule as loading.
+
+Implementation summary:
+
+- `rotate_encryption_keys`: when no key decrypts a value and
+  `FIELD_ENCRYPTION_ALLOW_PLAINTEXT` is true and the value is not shaped like a
+  Fernet token (`_looks_like_fernet_token`, the rule `from_db_value` uses), it is
+  encrypted with the first key and written with the same conditional update. The
+  summary adds "N plaintext encrypted" ("would be encrypted" in a dry run) only when
+  the setting is on.
+- `testapp/test_rotate_command.py`: 4 tests (plaintext encrypted and then loads with
+  `[B]` without the setting; dry run; reported as undecryptable and unchanged without
+  the setting; an undecryptable token is not treated as plaintext).
+- README "Migrating existing plaintext columns" points to the command; CHANGELOG;
+  `feature.md` (no "(Planned)" requirements left).
+
+Verification:
+
+- `uv run pytest`: 104 passed on SQLite.
+- PostgreSQL and MySQL: see the next entry's verification.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

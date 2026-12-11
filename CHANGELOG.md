@@ -17,7 +17,9 @@
       encrypted value with the first key in `FIELD_ENCRYPTION_KEY`, so an
       old key can be removed. It works on the stored values, in batches,
       without calling `save()`, and doesn't overwrite rows changed while
-      it runs. See "Rotating keys" in the README.
+      it runs. With `FIELD_ENCRYPTION_ALLOW_PLAINTEXT = True` it also
+      encrypts plaintext values, finishing a migration from unencrypted
+      columns. See "Rotating keys" in the README.
   - New fields:
     - `EncryptedDecimalField`, `EncryptedFloatField`,
       `EncryptedUUIDField`, `EncryptedURLField`, `EncryptedTimeField`,

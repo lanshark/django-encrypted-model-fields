@@ -91,7 +91,7 @@ Key rotation command (1.0.0; see `adr/0006-rotate-stored-tokens.md`):
 - A value that no configured key can decrypt is left unchanged and reported
   by model, field, and primary key (never the value). The command processes the
   remaining values and then exits with an error.
-- (Planned) With `FIELD_ENCRYPTION_ALLOW_PLAINTEXT = True`, a stored value that is not
+- With `FIELD_ENCRYPTION_ALLOW_PLAINTEXT = True`, a stored value that is not
   a Fernet token is encrypted with the first key, which finishes a plaintext
   migration. Without the setting, such values are reported as undecryptable.
 - Options: `--batch-size N` (rows per batch and transaction, default 1000),

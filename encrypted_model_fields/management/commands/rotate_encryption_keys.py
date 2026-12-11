@@ -13,7 +13,13 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import DEFAULT_DB_ALIAS, connections, router, transaction
 from django.db.models import ExpressionWrapper, F, Model, TextField
 
-from encrypted_model_fields.fields import EncryptedMixin, get_crypter, parse_key
+from encrypted_model_fields.fields import (
+    EncryptedMixin,
+    _allow_plaintext,
+    _looks_like_fernet_token,
+    get_crypter,
+    parse_key,
+)
 
 # How many undecryptable primary keys to list per field.
 _MAX_LISTED_KEYS = 20
@@ -21,6 +27,7 @@ _MAX_LISTED_KEYS = 20
 # What _new_token found for a stored value.
 _CURRENT = "current"
 _ROTATE = "rotate"
+_ENCRYPT = "encrypt"
 _UNDECRYPTABLE = "undecryptable"
 
 
@@ -29,6 +36,7 @@ class _FieldResult:
     rotated: int = 0
     current: int = 0
     changed: int = 0
+    encrypted: int = 0
     undecryptable: list = dataclasses.field(default_factory=list)
 
 
@@ -74,6 +82,7 @@ class Command(BaseCommand):
             raise CommandError(str(e)) from e
         self.primary = parse_key(_first_key(settings.FIELD_ENCRYPTION_KEY))
         self.dry_run = dry_run
+        self.allow_plaintext = _allow_plaintext()
         self.verbosity = options["verbosity"]
 
         results = {}
@@ -149,10 +158,11 @@ class Command(BaseCommand):
             result.current += 1
         elif status == _UNDECRYPTABLE:
             result.undecryptable.append(pk)
-        elif self.dry_run:
-            result.rotated += 1
-        elif _write_if_unchanged(model, field, db_pk, token, new_token, connection):
-            result.rotated += 1
+        elif self.dry_run or _write_if_unchanged(model, field, db_pk, token, new_token, connection):
+            if status == _ENCRYPT:
+                result.encrypted += 1
+            else:
+                result.rotated += 1
         else:
             result.changed += 1
 
@@ -167,7 +177,11 @@ class Command(BaseCommand):
         try:
             return _ROTATE, self.crypter.rotate(data).decode("utf-8")
         except cryptography.fernet.InvalidToken:
-            return _UNDECRYPTABLE, None
+            pass
+        # The same rule as loading: plaintext only if allowed and not shaped like a token.
+        if self.allow_plaintext and not _looks_like_fernet_token(token):
+            return _ENCRYPT, self.crypter.encrypt(data).decode("utf-8")
+        return _UNDECRYPTABLE, None
 
     def _report(self, results: dict) -> None:
         rotated_label = "would be rotated" if self.dry_run else "rotated"
@@ -176,9 +190,10 @@ class Command(BaseCommand):
             totals.rotated += result.rotated
             totals.current += result.current
             totals.changed += result.changed
+            totals.encrypted += result.encrypted
             totals.undecryptable += result.undecryptable
             if self.verbosity >= 1:
-                self.stdout.write(f"{name}: {_summary(result, rotated_label)}")
+                self.stdout.write(f"{name}: {self._summary(result, rotated_label)}")
             if result.undecryptable:
                 listed = ", ".join(str(pk) for pk in result.undecryptable[:_MAX_LISTED_KEYS])
                 more = len(result.undecryptable) - _MAX_LISTED_KEYS
@@ -186,7 +201,17 @@ class Command(BaseCommand):
                 self.stderr.write(f"{name}: could not decrypt the values with primary keys {listed}{suffix}.")
         if self.verbosity >= 1:
             prefix = "Dry run, nothing written. " if self.dry_run else ""
-            self.stdout.write(f"{prefix}Total: {_summary(totals, rotated_label)}")
+            self.stdout.write(f"{prefix}Total: {self._summary(totals, rotated_label)}")
+
+    def _summary(self, result: _FieldResult, rotated_label: str) -> str:
+        summary = (
+            f"{result.rotated} {rotated_label}, {result.current} already current, "
+            f"{result.changed} changed during the run, {len(result.undecryptable)} undecryptable"
+        )
+        if self.allow_plaintext:
+            encrypted_label = "would be encrypted" if self.dry_run else "encrypted"
+            summary += f", {result.encrypted} plaintext {encrypted_label}"
+        return summary
 
 
 def _first_key(configured):
@@ -196,13 +221,6 @@ def _first_key(configured):
 def _encrypted_fields(model: type[Model]) -> list:
     """Return the model's own concrete encrypted fields (inherited ones belong to the parent)."""
     return [field for field in model._meta.local_concrete_fields if isinstance(field, EncryptedMixin)]
-
-
-def _summary(result: _FieldResult, rotated_label: str) -> str:
-    return (
-        f"{result.rotated} {rotated_label}, {result.current} already current, "
-        f"{result.changed} changed during the run, {len(result.undecryptable)} undecryptable"
-    )
 
 
 def _write_if_unchanged(model, field, db_pk, old_token: str, new_token: str, connection) -> bool:
