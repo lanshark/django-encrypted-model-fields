@@ -1,0 +1,153 @@
+name: "CI"
+
+on:
+    push:
+        branches:
+            - "main"
+    pull_request:
+    workflow_dispatch:
+
+permissions:
+    contents: "read"
+
+concurrency:
+    group: "${{ github.workflow }}-${{ github.ref }}"
+    cancel-in-progress: true
+
+jobs:
+    lint:
+        name: "Lint (pre-commit)"
+        runs-on: "ubuntu-latest"
+        steps:
+            - uses: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951" # v10.4.2
+              with:
+                  enable-cache: true
+            - run: "uv sync --locked"
+            - run: "uv run --no-sync pre-commit run --all-files --show-diff-on-failure"
+
+    sqlite:
+        name: "SQLite / Python ${{ matrix.python }} / Django ${{ matrix.django }}"
+        runs-on: "ubuntu-latest"
+        strategy:
+            fail-fast: false
+            matrix:
+                python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+                django: ["5.2", "6.0", "6.1"]
+                exclude:
+                    - python: "3.10"
+                      django: "6.0"
+                    - python: "3.10"
+                      django: "6.1"
+                    - python: "3.11"
+                      django: "6.0"
+                    - python: "3.11"
+                      django: "6.1"
+        steps:
+            - uses: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951" # v10.4.2
+              with:
+                  enable-cache: true
+                  python-version: "${{ matrix.python }}"
+            - run: "uv sync --locked"
+            - run: "uv pip install \"Django==${{ matrix.django }}.*\""
+            - run: "uv run --no-sync pytest"
+
+    lowest:
+        name: "SQLite / lowest supported versions"
+        runs-on: "ubuntu-latest"
+        steps:
+            - uses: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951" # v10.4.2
+              with:
+                  enable-cache: true
+                  python-version: "3.10"
+            - run: "uv run --isolated --resolution lowest-direct pytest"
+
+    postgres:
+        name: "PostgreSQL ${{ matrix.postgres }} / Python ${{ matrix.python }} / Django ${{ matrix.django }}"
+        runs-on: "ubuntu-latest"
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - python: "3.10"
+                      django: "5.2"
+                      postgres: "14"
+                    - python: "3.14"
+                      django: "6.1"
+                      postgres: "18"
+        services:
+            postgres:
+                image: "postgres:${{ matrix.postgres }}"
+                env:
+                    POSTGRES_PASSWORD: "postgres"
+                ports:
+                    - "5432:5432"
+                options: >-
+                    --health-cmd "pg_isready -U postgres"
+                    --health-interval 5s
+                    --health-timeout 5s
+                    --health-retries 10
+        env:
+            DB_BACKEND: "postgres"
+            DB_PASSWORD: "postgres"
+        steps:
+            - uses: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951" # v10.4.2
+              with:
+                  enable-cache: true
+                  python-version: "${{ matrix.python }}"
+            - run: "uv sync --locked --group postgres"
+            - run: "uv pip install \"Django==${{ matrix.django }}.*\""
+            - run: "uv run --no-sync pytest"
+
+    mysql:
+        name: "MySQL ${{ matrix.mysql }} / Python ${{ matrix.python }} / Django ${{ matrix.django }}"
+        runs-on: "ubuntu-latest"
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - python: "3.10"
+                      django: "5.2"
+                      mysql: "8.0"
+                    - python: "3.14"
+                      django: "6.1"
+                      mysql: "8.4"
+        services:
+            mysql:
+                image: "mysql:${{ matrix.mysql }}"
+                env:
+                    MYSQL_ROOT_PASSWORD: "mysql"
+                    MYSQL_DATABASE: "encrypted_fields"
+                ports:
+                    - "3306:3306"
+                options: >-
+                    --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -pmysql"
+                    --health-interval 5s
+                    --health-timeout 5s
+                    --health-retries 20
+        env:
+            DB_BACKEND: "mysql"
+            DB_PASSWORD: "mysql"
+        steps:
+            - uses: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" # v7.0.1
+              with:
+                  persist-credentials: false
+            - run: "sudo apt-get update && sudo apt-get install -y libmysqlclient-dev pkg-config"
+            - uses: "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951" # v10.4.2
+              with:
+                  enable-cache: true
+                  python-version: "${{ matrix.python }}"
+            - run: "uv sync --locked --group mysql"
+            - run: "uv pip install \"Django==${{ matrix.django }}.*\""
+            - run: "uv run --no-sync pytest"

@@ -422,6 +422,56 @@ Verification:
   that fix lands.
 - `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
 
+### 2026-12-10 - 0.8.x step 3: CI workflow
+
+Prompt:
+
+> Commit, start step 3.
+
+Intent:
+
+- Add `.github/workflows/ci.yml`: pre-commit lint; SQLite tests on every supported
+  Python × Django combination; a lowest-versions job; PostgreSQL and MySQL on the
+  oldest and newest combinations. Pin actions to commit SHAs.
+- Add `.github/dependabot.yml` for GitHub Actions and uv dependencies.
+- Remove `tox.ini`.
+
+Affected documents:
+
+- `features/packaging-tooling/feature.md`
+- `docs/architecture.md`, `README.md`
+
+Implementation summary:
+
+- `.github/workflows/ci.yml` (push to `main`, pull requests, manual runs;
+  `contents: read`; stale runs cancelled):
+  - `lint`: `uv sync --locked`, then `pre-commit run --all-files`.
+  - `sqlite`: Python 3.10–3.14 × Django 5.2/6.0/6.1, excluding Django 6.x on 3.10 and
+    3.11 (11 jobs). Each job runs `uv sync --locked`, installs the matrix Django with
+    `uv pip install "Django==X.Y.*"`, then `uv run --no-sync pytest`.
+  - `lowest`: Python 3.10, `uv run --isolated --resolution lowest-direct pytest`.
+  - `postgres`: PostgreSQL 14 (Python 3.10 / Django 5.2) and 18 (Python 3.14 /
+    Django 6.1) as service containers.
+  - `mysql`: MySQL 8.0 (Python 3.10 / Django 5.2) and 8.4 (Python 3.14 / Django 6.1);
+    installs `libmysqlclient-dev` and `pkg-config` to build mysqlclient.
+  - `actions/checkout` v7.0.1 and `astral-sh/setup-uv` v10.4.2 pinned to commit SHAs;
+    checkout does not persist credentials.
+- `.github/dependabot.yml`: weekly, grouped updates for `github-actions` and `uv`.
+- Removed `tox.ini`.
+- Docs: `docs/architecture.md` layout and Tests convention, `SKILL.md` file list,
+  `feature.md` status, CI database versions, and acceptance criteria.
+
+Verification:
+
+- `actionlint`: no problems. Every `uses:` is pinned to a 40-character SHA.
+- Simulated jobs locally with the workflow's commands: SQLite on Python 3.12 /
+  Django 6.0.11 (44 passed); PostgreSQL 14 on Python 3.10 / Django 5.2.20 (44
+  passed); MySQL 8.0 on Python 3.10 / Django 5.2.20 in a container (44 passed).
+  Earlier in step 2 and the fix: PostgreSQL 17 and MySQL 8.4 on the newest versions.
+- Not yet run on GitHub; the "All CI jobs pass" criterion is checked when the branch
+  is pushed.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

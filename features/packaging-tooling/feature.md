@@ -9,9 +9,9 @@ users get correct metadata on PyPI.
 ## Status
 
 Packaging and Tooling (0.7.0): implemented and released on GitHub as `0.7.0` on
-2026-12-10 (not published to PyPI). Testing, CI, and Publishing (0.8.0): proposed;
-requirements marked "(0.8.0)" are not implemented yet. See `docs/vision.md`, Release
-Path.
+2026-12-10 (not published to PyPI). Testing and CI (0.8.0): implemented, not yet run
+on GitHub. Publishing (0.8.0): proposed. Criteria marked "(0.8.0)" are not met yet.
+See `docs/vision.md`, Release Path.
 
 State before 0.7.0: Poetry (`poetry-core`) build with `[tool.poetry]` metadata,
 `poetry.lock`, the version duplicated in `pyproject.toml` and
@@ -75,8 +75,9 @@ CI (0.8.0; see `docs/adr/0003-github-actions-ci-and-trusted-publishing.md`):
   - SQLite tests: Django 5.2 on Python 3.10–3.14, Django 6.0 and 6.1 on Python
     3.12–3.14;
   - lowest versions: Python 3.10 with `uv` lowest-direct resolution;
-  - PostgreSQL and MySQL tests on Python 3.10 / Django 5.2 and Python 3.14 /
-    Django 6.1, using service containers.
+  - PostgreSQL and MySQL tests on Python 3.10 / Django 5.2 (PostgreSQL 14, MySQL
+    8.0) and Python 3.14 / Django 6.1 (PostgreSQL 18, MySQL 8.4), using service
+    containers.
 - Every third-party action is pinned to a full commit SHA. `.github/dependabot.yml`
   proposes updates for GitHub Actions and for `uv` dependencies.
 - `tox.ini` is removed.
@@ -103,9 +104,9 @@ Publishing (0.8.0; see ADR 0003):
   ADRs may).
 - `uv run pytest` passes and reports coverage for `encrypted_model_fields`;
   `uv run python manage.py test` also passes.
-- (0.8.0) The full test suite passes against PostgreSQL and MySQL (locally in
-  containers and in CI).
-- (0.8.0) `actionlint` reports no problems in `.github/workflows/`, and every `uses:`
+- The full test suite passes against PostgreSQL and MySQL locally in containers
+  (PostgreSQL 14 and 17; MySQL 8.0 and 8.4). (0.8.0) It also passes in CI.
+- `actionlint` reports no problems in `.github/workflows/`, and every `uses:`
   reference is pinned to a 40-character commit SHA.
 - (0.8.0) All CI jobs pass on the pull request that introduces them.
 - (0.8.0) The publish workflow's build-and-test job passes when run locally step by

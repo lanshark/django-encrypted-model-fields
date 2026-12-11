@@ -95,16 +95,16 @@ Fernet decrypt → wrapped field's `to_python` → Python value.
 ├── testapp/                 # Django app used only by the test suite
 │   ├── models.py            # TestModel with one field of each encrypted type
 │   ├── migrations/          # 0001_initial
-│   ├── settings.py          # test settings: SQLite, TIME_ZONE=UTC, fixed test key
+│   ├── settings.py          # test settings: DB_BACKEND (SQLite default), fixed test key
 │   ├── test_key_settings.py # FIELD_ENCRYPTION_KEY parsing tests
 │   └── tests.py             # round-trip, raw storage, rotation, validation tests
 ├── manage.py                # runs with DJANGO_SETTINGS_MODULE=testapp.settings
 ├── pyproject.toml           # [project] metadata, uv_build backend, dependency groups
 ├── uv.lock
-├── tox.ini                  # Python × Django test matrix
 ├── .pre-commit-config.yaml  # file checks, ruff, uv-lock, makemigrations --check
 ├── .git-blame-ignore-revs   # formatting commits skipped by git blame
-├── .coveragerc
+├── .github/workflows/ci.yml # lint, SQLite matrix, lowest versions, PostgreSQL, MySQL
+├── .github/dependabot.yml   # weekly updates for actions and uv dependencies
 ├── CHANGELOG.md, README.md, LICENSE
 ```
 
@@ -190,8 +190,8 @@ The agent development flow is defined in `docs/ai/workflow.md`.
   default; `DB_BACKEND=postgres` or `mysql` with the `DB_*` connection variables and
   the matching dependency group (`postgres`: psycopg 3; `mysql`: mysqlclient) runs
   the suite on those databases.
-  `uv run python manage.py test` runs the same tests with Django's runner. `tox.ini`
-  is still present until CI replaces it later in 0.8.0.
+  `uv run python manage.py test` runs the same tests with Django's runner. CI
+  (`.github/workflows/ci.yml`) runs the version matrix; there is no tox.
   Tests change keys with `override_settings(FIELD_ENCRYPTION_KEY=...)`; the cached
   crypter is rebuilt automatically.
 - **Lint and format.** `uv run pre-commit run --all-files` runs ruff (lint and format,

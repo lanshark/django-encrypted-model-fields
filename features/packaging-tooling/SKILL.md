@@ -7,7 +7,7 @@ description: Use when changing packaging, build backend, dependencies, versionin
 
 Use this skill when changing `features/packaging-tooling/` requirements or
 implementation code for Packaging and Tooling: `pyproject.toml`, `uv.lock`, `.pre-
-commit-config.yaml`, `tox.ini`, `.github/workflows/`, and the version in
+commit-config.yaml`, `.github/workflows/`, `.github/dependabot.yml`, and the version in
 `encrypted_model_fields/__init__.py`.
 
 ## Before Editing Code
