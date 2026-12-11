@@ -228,7 +228,8 @@ default `GITHUB_TOKEN` would not trigger CI, which is why a token is used.
    (for example `0.8.0`).
 3. The Publish workflow checks the tag, builds the package, and tests the
    built wheel. The upload to PyPI waits for a maintainer to approve the
-   `pypi` environment in the workflow run.
+   `pypi` environment in the workflow run, and publishes attestations
+   (signed provenance) with the files.
 
 One-time setup, before the first release:
 

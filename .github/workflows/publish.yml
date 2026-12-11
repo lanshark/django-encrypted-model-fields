@@ -2,7 +2,8 @@ name: "Publish"
 
 # Publishing a GitHub release builds the package, tests the built wheel, and then
 # waits for approval in the protected "pypi" environment before uploading to PyPI
-# with trusted publishing. A manual run builds and tests only; it never uploads.
+# with trusted publishing, with attestations. A manual run builds and tests only; it
+# never uploads.
 on:
     release:
         types:
@@ -66,8 +67,6 @@ jobs:
               with:
                   name: "dist"
                   path: "dist/"
-            - uses: "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951" # v10.4.2
-              with:
-                  enable-cache: false
-                  ignore-empty-workdir: true
-            - run: "uv publish --trusted-publishing always"
+            # Uploads with trusted publishing and attaches PEP 740 attestations
+            # (on by default). See docs/adr/0004-pypi-attestations-with-pypa-publish-action.md.
+            - uses: "pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086" # v1.14.3
