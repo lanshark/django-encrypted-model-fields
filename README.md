@@ -123,6 +123,19 @@ an error, but the order is meaningless.
 `primary_key=True` (`W003`), since none of these can work on encrypted
 values.
 
+### Saving expressions
+
+The database can't encrypt, so encrypted fields accept only expressions
+whose values are already encrypted, or can be encrypted in Python:
+
+- `Value("x")`, in `create()`, `update()`, or `save()`;
+- `F("other_field")`, when the other field is also encrypted (the stored
+  token is copied);
+- `bulk_update()`.
+
+Other expressions, such as `F()` to an unencrypted field, `Lower()`,
+`Concat()`, or a subquery, raise `FieldError`.
+
 ## Decryption Errors
 
 When a stored value can't be decrypted with any key in

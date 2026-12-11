@@ -105,7 +105,7 @@ Saving and loading:
 
 - Saving converts the value with the wrapped field's preparation, then `str()`, then
   encrypts it. `None` is stored as `NULL`.
-- (Planned) Expressions saved to an encrypted field, through `save()`, `create()`,
+- Expressions saved to an encrypted field, through `save()`, `create()`,
   `update()`, or `bulk_update()`, are handled as follows (see
   `adr/0005-expressions-on-encrypted-fields.md`):
   - A top-level `Value(x)` is saved as `x` would be (encrypted).

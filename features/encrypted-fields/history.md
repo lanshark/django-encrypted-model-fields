@@ -688,6 +688,46 @@ Verification:
   `SQLInsertCompiler` does not.
 - Documentation only; `uv run pre-commit run --all-files` passes.
 
+### 2026-12-11 - Key rotation command: step 1 (expressions)
+
+Prompt:
+
+> (Continuing the approved plan, "run all steps".)
+
+Intent:
+
+- Implement ADR 0005: check expressions saved to encrypted fields in `pre_save` and
+  `get_db_prep_save`; unwrap top-level `Value`, pass through expressions whose values
+  are already encrypted, raise `FieldError` for the rest.
+
+Implementation summary:
+
+- `encrypted_model_fields/fields.py`: `EncryptedMixin.pre_save` and
+  `get_db_prep_save` call `_check_save_expression`, which unwraps a top-level `Value`
+  without an encrypted `output_field`, keeps expressions for which
+  `_yields_encrypted` is true (`Value` with an encrypted output field or `None`,
+  `Col` or `F` of an encrypted field, `Case`/`When` of those, `Cast` of those), and
+  raises `FieldError` otherwise. `get_db_prep_save` returns kept expressions
+  unchanged, as Django's `Field.get_db_prep_save` does. New helper `_output_field()`.
+- `EncryptedDateTimeField` and `EncryptedBooleanField` no longer override
+  `get_db_prep_save`; they override `_to_db_plaintext` (`isoformat()`, and `"1"`/`"0"`),
+  so they get the expression check. `EncryptedBooleanField` values now pass through
+  `BooleanField.get_prep_value` first: `True`/`False`/`None` store as before, and an
+  invalid value raises `ValidationError` on save instead of being stored.
+- `testapp/test_expressions.py` (new, 10 tests): `Value` in `update()`, `create()`,
+  and `save()`; `Value(None)`; `Value` with an encrypted output field; `F()` copy
+  between encrypted fields; `bulk_update()` of char, integer (with `None`), boolean,
+  datetime, Decimal, and JSON fields; `F("id")`, `Lower()`, and `Concat()` rejected in
+  `update()`, `create()`, and `save()` with the row unchanged. Rejected calls run in a
+  savepoint, because Django raises inside `atomic(savepoint=False)`.
+- `feature.md` requirement no longer "(Planned)"; README "Saving expressions";
+  CHANGELOG "Fixes".
+
+Verification:
+
+- `uv run pytest`: 86 passed on SQLite (PostgreSQL and MySQL run after step 3).
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

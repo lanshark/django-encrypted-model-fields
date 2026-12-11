@@ -6,10 +6,12 @@ import cryptography.fernet
 import django.db.models
 from django.conf import settings
 from django.core import checks, validators
-from django.core.exceptions import FieldError, ImproperlyConfigured
+from django.core.exceptions import FieldDoesNotExist, FieldError, ImproperlyConfigured
 from django.core.signals import setting_changed
 from django.db.backends.base.operations import BaseDatabaseOperations
 from django.db.backends.utils import format_number
+from django.db.models.expressions import Case, Col, F, Value, When
+from django.db.models.functions import Cast
 from django.dispatch import receiver
 from django.utils import timezone
 from django.utils.functional import cached_property
@@ -122,6 +124,14 @@ def _allow_plaintext() -> bool:
 _ALLOWED_LOOKUPS = frozenset({"isnull"})
 
 
+def _output_field(expression):
+    """Return the expression's output field, or None if it cannot be determined."""
+    try:
+        return expression._output_field_or_none
+    except FieldError:
+        return None
+
+
 class EncryptedMixin:
     def get_lookup(self, lookup_name):
         if lookup_name not in _ALLOWED_LOOKUPS:
@@ -188,7 +198,53 @@ class EncryptedMixin:
         """Convert a decrypted database value to its Python type."""
         return self.to_python(value)
 
+    def pre_save(self, model_instance, add):
+        # Inserts compile expressions without calling get_db_prep_save, so check here too.
+        return self._check_save_expression(super().pre_save(model_instance, add))
+
+    def _check_save_expression(self, value):
+        """Return a value or expression that is safe to save, or raise FieldError.
+
+        The database cannot encrypt, so only expressions whose values are already
+        encrypted are kept. See features/encrypted-fields/adr/0005-expressions-on-encrypted-fields.md.
+        """
+        if not hasattr(value, "resolve_expression"):
+            return value
+        if isinstance(value, Value) and not isinstance(_output_field(value), EncryptedMixin):
+            return value.value
+        if self._yields_encrypted(value):
+            return value
+        raise FieldError(
+            f"{self} is encrypted and cannot be saved from the expression {value!r}, because the database "
+            "cannot encrypt it. Save a Python value, Value(), F() to another encrypted field, or use bulk_update()."
+        )
+
+    def _yields_encrypted(self, expression) -> bool:
+        """Return True if every value the expression produces is already encrypted."""
+        if isinstance(expression, Value):
+            return expression.value is None or isinstance(_output_field(expression), EncryptedMixin)
+        if isinstance(expression, Col):
+            return isinstance(expression.target, EncryptedMixin)
+        if isinstance(expression, F):
+            try:
+                return isinstance(self.model._meta.get_field(expression.name), EncryptedMixin)
+            except FieldDoesNotExist:
+                return False
+        if isinstance(expression, Case):
+            return all(self._yields_encrypted(case) for case in expression.cases) and self._yields_encrypted(
+                expression.default
+            )
+        if isinstance(expression, When):
+            return self._yields_encrypted(expression.result)
+        if isinstance(expression, Cast):
+            return self._yields_encrypted(expression.get_source_expressions()[0])
+        return False
+
     def get_db_prep_save(self, value, connection):
+        value = self._check_save_expression(value)
+        if hasattr(value, "as_sql"):
+            # Already encrypted (see _check_save_expression); the database evaluates it.
+            return value
         # The column is text, so skip the wrapped field's database adaptation
         # (get_db_prep_value): on PostgreSQL with psycopg 3, integer adaptation fails
         # for internal type "TextField". Prepare the Python value, then encrypt it.
@@ -228,13 +284,10 @@ class EncryptedDateField(EncryptedMixin, django.db.models.DateField):
 
 
 class EncryptedDateTimeField(EncryptedMixin, django.db.models.DateTimeField):
-    def get_db_prep_save(self, value, connection):
+    def _to_db_plaintext(self, value) -> str:
         # Store ISO 8601 with the offset on every backend, instead of the backend's
         # adapted value (SQLite and MySQL drop the offset). See ADR 0002.
-        value = self.get_prep_value(value)
-        if value is None:
-            return value
-        return encrypt_str(value.isoformat()).decode("utf-8")
+        return value.isoformat()
 
     def _from_db_plaintext(self, value, connection):
         # Rows written before 0.7.0 on SQLite and MySQL have no offset and are in the
@@ -260,15 +313,8 @@ class EncryptedEmailField(EncryptedMixin, django.db.models.EmailField):
 
 
 class EncryptedBooleanField(EncryptedMixin, django.db.models.BooleanField):
-    def get_db_prep_save(self, value, connection):
-        if value is None:
-            return value
-        if value is True:
-            value = "1"
-        elif value is False:
-            value = "0"
-        # decode the encrypted value to a unicode string, else this breaks in pgsql
-        return encrypt_str(str(value)).decode("utf-8")
+    def _to_db_plaintext(self, value) -> str:
+        return "1" if value else "0"
 
 
 class EncryptedNumberMixin(EncryptedMixin):
