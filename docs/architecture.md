@@ -47,6 +47,10 @@ Components, all in `encrypted_model_fields/`:
   - `to_python` is inherited unchanged from the wrapped field and never decrypts.
   - `get_internal_type`: returns `"TextField"`, so every encrypted column is a text
     column on every backend.
+  - `get_lookup` and `get_transform`: raise `FieldError` for everything except the
+    `isnull` lookup.
+  - `check`: adds warnings `encrypted_model_fields.W001`–`W003` for `unique`,
+    `db_index`, and `primary_key`.
   - `deconstruct`: removes `max_length` from migrations; `max_length` still applies
     to form and model validation.
 - **Concrete fields**. `EncryptedCharField`, `EncryptedTextField`,
@@ -124,7 +128,7 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
 - **Decryption failures raise** (done in step 6, 2026-12-10). `InvalidToken` raises an error by default. An opt-in
   setting allows plaintext pass-through for migrating unencrypted columns (see
   `docs/vision.md`). Saving can no longer encrypt a value twice.
-- **Lookups raise.** Lookups other than `isnull` on encrypted fields raise a clear
+- **Lookups raise** (done in step 8, 2026-12-10). Lookups other than `isnull` on encrypted fields raise a clear
   error. A system check warns about `unique`, `db_index`, or `primary_key`.
 - **Datetimes read naive values in the connection time zone** (done in step 7,
   2026-12-10). `EncryptedDateTimeField` interprets a stored naive value in

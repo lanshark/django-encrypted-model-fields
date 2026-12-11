@@ -242,6 +242,61 @@ Verification:
 - Not covered: MySQL and PostgreSQL were not run (no CI databases until 0.8.x); their
   legacy formats are exercised by writing those strings directly in SQLite.
 
+### 2026-12-10 - Step 8: reject lookups, add system checks
+
+Prompt:
+
+> Commit, start step 8.
+
+Intent:
+
+- `get_lookup()` raises `FieldError` for every lookup except `isnull`;
+  `get_transform()` always raises `FieldError` (ADR 0003).
+- System check warnings `encrypted_model_fields.W001` (`unique=True`), `W002`
+  (`db_index=True`), and `W003` (`primary_key=True`).
+- Document what can and cannot be queried in the README.
+
+Affected documents:
+
+- `features/encrypted-fields/feature.md`
+- `docs/architecture.md` (System Overview, Decided Changes)
+- `README.md`
+
+Implementation summary:
+
+- `fields.py`: `EncryptedMixin.get_lookup` raises `FieldError` (naming the field and
+  the lookup) unless the lookup is `isnull`; `get_transform` always raises
+  `FieldError`. `EncryptedMixin.check` appends `_check_encrypted_options()`: W003 for
+  `primary_key` (instead of W001, since primary keys are implicitly unique), W001 for
+  `unique`, W002 for `db_index`.
+- New `testapp/test_queries.py` (11 tests): exact, seven other lookups, `exclude`,
+  the `year` transform, and `filter(field=None)` raise `FieldError`; `isnull` and
+  `exclude(...__isnull=True)` work; queries, saves, refreshes, and deletes by primary
+  key still work; W001, W002, and W003 (without W001) are reported on isolated test
+  models; `TestModel` has no encrypted-field warnings.
+- `README.md`: new "Querying Encrypted Fields" section (isnull only, `field=None`,
+  admin options, ordering, the W001–W003 warnings).
+- Behavior notes for the CHANGELOG: filtering, excluding, or searching on an encrypted
+  field now raises `FieldError` instead of silently matching nothing, including admin
+  `search_fields`; `filter(field=None)` must become `field__isnull=True`;
+  `manage.py check` reports W001–W003.
+- Not covered: `unique_together` and `UniqueConstraint` that include an encrypted field
+  are not checked; ordering cannot be blocked.
+
+Verification:
+
+- Before the implementation, 14 of the new test cases failed (11 lookup cases
+  counting subtests, 3 check tests); the isnull, primary key, and no-warning tests
+  passed.
+- After: `uv run python manage.py test` passes all 44 tests; `manage.py check` reports
+  no issues.
+- Python 3.10 with Django 5.2 and cryptography 42.0.0 (lowest-direct): 44 tests pass.
+- The first commit attempt was stopped by the pre-commit hook: `--all-files` had
+  skipped `testapp/test_queries.py` because it was not yet tracked. ruff reformatted
+  one line and reported DJ008 on the three throwaway models in the system-check
+  tests; `pyproject.toml` now ignores DJ008 in `testapp/test_*.py`. Hooks pass on the
+  staged files.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

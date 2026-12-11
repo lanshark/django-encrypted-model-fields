@@ -69,8 +69,26 @@ database field to hold the encrypted form of the content. For example, a
 3 character CharField will automatically specify a database field size
 of 100 characters when `EncryptedCharField(max_length=3)` is specified.
 
-Due to the nature of the encrypted data, filtering by values contained
-in encrypted fields won't work properly. Sorting is also not supported.
+## Querying Encrypted Fields
+
+Encrypting the same value twice gives different results, so the database
+can't compare encrypted values. Only the `isnull` lookup is supported:
+
+    EncryptedFieldModel.objects.filter(encrypted_char_field__isnull=True)
+
+Any other lookup or transform on an encrypted field (`filter(field="x")`,
+`__icontains`, `__in`, `__year`, `exclude(field="x")`, and so on) raises
+`django.core.exceptions.FieldError`. This includes `filter(field=None)`;
+use `field__isnull=True` instead. Don't list encrypted fields in admin
+`search_fields`, `list_filter`, or `date_hierarchy`.
+
+Ordering by an encrypted field is not supported either. It doesn't raise
+an error, but the order is meaningless.
+
+`manage.py check` warns when an encrypted field sets `unique=True`
+(`encrypted_model_fields.W001`), `db_index=True` (`W002`), or
+`primary_key=True` (`W003`), since none of these can work on encrypted
+values.
 
 ## Decryption Errors
 

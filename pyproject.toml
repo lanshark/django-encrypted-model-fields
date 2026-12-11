@@ -70,6 +70,10 @@ select = [
     "B",   # flake8-bugbear
 ]
 
+[tool.ruff.lint.per-file-ignores]
+# Throwaway models defined inside tests do not need __str__.
+"testapp/test_*.py" = ["DJ008"]
+
 [tool.ruff.lint.isort]
 known-first-party = ["encrypted_model_fields", "testapp"]
 

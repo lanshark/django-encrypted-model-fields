@@ -8,10 +8,9 @@ protected at rest while models are used like ordinary Django models.
 
 ## Status
 
-Implemented; Tier 1 changes proposed for 0.7.0 (see `docs/vision.md`, Release Path).
-Requirements marked "(0.7.0)" describe intended behavior that the code does not have
-yet. Until each lands, `docs/architecture.md` (System Overview) describes the current
-code.
+Implemented, including the Tier 1 changes for 0.7.0 (steps 5–8, 2026-12-10; see
+`docs/vision.md`, Release Path). Requirements marked "(Planned)" describe behavior the
+code does not have yet.
 
 ## Requirements
 
@@ -62,12 +61,13 @@ Saving and loading:
 
 Queries:
 
-- (0.7.0) Lookups and transforms other than `isnull` on an encrypted field raise
+- Lookups and transforms other than `isnull` on an encrypted field raise
   `django.core.exceptions.FieldError` with a message explaining that encrypted values
-  cannot be queried. See ADR 0003.
-- (0.7.0) System checks warn when an encrypted field sets `unique=True`
+  cannot be queried. See ADR 0003. This includes `filter(field=None)`, because Django
+  looks up `exact` before converting it to `isnull`; use `field__isnull=True`.
+- System checks warn when an encrypted field sets `unique=True`
   (`encrypted_model_fields.W001`), `db_index=True` (`W002`), or `primary_key=True`
-  (`W003`).
+  (`W003`; reported instead of W001 for primary keys).
 - Ordering by an encrypted field is not supported and is documented as such; it cannot
   be blocked through the lookup API.
 
@@ -88,9 +88,9 @@ Queries:
 - Under `TIME_ZONE = "America/New_York"` on SQLite, an aware datetime saved and
   reloaded is equal to the original; a row written by 0.6.x code reads back
   correctly.
-- (0.7.0) `filter(enc_char_field="x")` raises `FieldError`;
+- `filter(enc_char_field="x")` raises `FieldError`;
   `filter(enc_char_field__isnull=True)` works.
-- (0.7.0) A model with `EncryptedCharField(unique=True)` produces warning
+- A model with `EncryptedCharField(unique=True)` produces warning
   `encrypted_model_fields.W001` from `manage.py check`.
 
 ## Constraints

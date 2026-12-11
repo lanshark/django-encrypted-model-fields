@@ -5,8 +5,8 @@ import cryptography.fernet
 import django.db
 import django.db.models
 from django.conf import settings
-from django.core import validators
-from django.core.exceptions import ImproperlyConfigured
+from django.core import checks, validators
+from django.core.exceptions import FieldError, ImproperlyConfigured
 from django.core.signals import setting_changed
 from django.dispatch import receiver
 from django.utils import timezone
@@ -122,7 +122,57 @@ def _allow_plaintext() -> bool:
     return bool(getattr(settings, "FIELD_ENCRYPTION_ALLOW_PLAINTEXT", False))
 
 
+# Lookups that work on encrypted columns: NULL is stored as NULL, not encrypted.
+_ALLOWED_LOOKUPS = frozenset({"isnull"})
+
+
 class EncryptedMixin:
+    def get_lookup(self, lookup_name):
+        if lookup_name not in _ALLOWED_LOOKUPS:
+            raise FieldError(
+                f"{self} is encrypted and cannot be queried with '{lookup_name}'. Encrypted values are "
+                "randomized, so only the 'isnull' lookup is supported."
+            )
+        return super().get_lookup(lookup_name)
+
+    def get_transform(self, lookup_name):
+        raise FieldError(f"{self} is encrypted and does not support the '{lookup_name}' transform.")
+
+    def check(self, **kwargs):
+        return [*super().check(**kwargs), *self._check_encrypted_options()]
+
+    def _check_encrypted_options(self) -> list[checks.CheckMessage]:
+        hint = "Encrypted values are randomized, so the database cannot compare or index them."
+        warnings = []
+        if self.primary_key:
+            warnings.append(
+                checks.Warning(
+                    "Encrypted fields should not be primary keys.",
+                    hint=hint,
+                    obj=self,
+                    id="encrypted_model_fields.W003",
+                )
+            )
+        elif self._unique:
+            warnings.append(
+                checks.Warning(
+                    "unique=True has no effect on an encrypted field, and uniqueness validation will fail.",
+                    hint=hint,
+                    obj=self,
+                    id="encrypted_model_fields.W001",
+                )
+            )
+        if self.db_index:
+            warnings.append(
+                checks.Warning(
+                    "db_index=True has no useful effect on an encrypted field.",
+                    hint=hint,
+                    obj=self,
+                    id="encrypted_model_fields.W002",
+                )
+            )
+        return warnings
+
     def from_db_value(self, value, expression, connection):
         if value is None:
             return value
