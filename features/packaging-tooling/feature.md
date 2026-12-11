@@ -9,8 +9,9 @@ users get correct metadata on PyPI.
 ## Status
 
 Packaging and Tooling (0.7.0): implemented and released on GitHub as `0.7.0` on
-2026-12-10 (not published to PyPI). Release (0.8.x): proposed. See `docs/vision.md`,
-Release Path.
+2026-12-10 (not published to PyPI). Testing, CI, and Publishing (0.8.0): proposed;
+requirements marked "(0.8.0)" are not implemented yet. See `docs/vision.md`, Release
+Path.
 
 State before 0.7.0: Poetry (`poetry-core`) build with `[tool.poetry]` metadata,
 `poetry.lock`, the version duplicated in `pyproject.toml` and
@@ -52,13 +53,40 @@ Tooling (0.7.0):
   `copier update` to `uv run python manage.py test` and
   `uv run pre-commit run --all-files`.
 
-Release (0.8.x, not part of the current work):
+Testing (0.8.0):
 
-- A GitHub Actions workflow runs when a GitHub release is published: it builds with
-  `uv build`, tests the built package, and publishes with `uv publish` using PyPI
-  trusted publishing, in a protected `pypi` environment.
-- CI on GitHub Actions (tracked in `docs/architecture.md`). The defunct `.travis.yml`
-  was removed in 0.7.0.
+- Tests run with pytest, pytest-django, and pytest-cov, configured in
+  `pyproject.toml` (`DJANGO_SETTINGS_MODULE = "testapp.settings"`). Existing
+  `TestCase` tests run unchanged, and `python manage.py test` keeps working.
+- Coverage is measured for the `encrypted_model_fields` package and configured in
+  `pyproject.toml`; the broken `.coveragerc` is removed.
+- The workflow's test command (`docs/ai/workflow.md`) becomes `uv run pytest`, set
+  through `copier update`.
+- `testapp/settings.py` selects the database from environment variables (SQLite by
+  default; PostgreSQL or MySQL when configured). Database drivers are in separate
+  dependency groups: `postgres` (psycopg 3) and `mysql` (mysqlclient).
+
+CI (0.8.0; see `docs/adr/0003-github-actions-ci-and-trusted-publishing.md`):
+
+- `.github/workflows/ci.yml` runs on every push and pull request:
+  - lint: `pre-commit run --all-files`;
+  - SQLite tests: Django 5.2 on Python 3.10–3.14, Django 6.0 and 6.1 on Python
+    3.12–3.14;
+  - lowest versions: Python 3.10 with `uv` lowest-direct resolution;
+  - PostgreSQL and MySQL tests on Python 3.10 / Django 5.2 and Python 3.14 /
+    Django 6.1, using service containers.
+- Every third-party action is pinned to a full commit SHA. `.github/dependabot.yml`
+  proposes updates for GitHub Actions and for `uv` dependencies.
+- `tox.ini` is removed.
+
+Publishing (0.8.0; see ADR 0003):
+
+- `.github/workflows/publish.yml` runs when a GitHub release is published. It builds
+  with `uv build`, installs the built wheel into a clean environment and runs the
+  tests against it, then, in a separate job in the protected `pypi` environment,
+  uploads with `uv publish` using PyPI trusted publishing (`id-token: write`, no
+  stored token).
+- The upload job waits for the maintainer's approval (environment protection rule).
 
 ## Acceptance Criteria
 
@@ -71,6 +99,15 @@ Release (0.8.x, not part of the current work):
 - `uv run pre-commit run --all-files` passes on a clean checkout.
 - No build or configuration file references Poetry (history in the CHANGELOG and
   ADRs may).
+- (0.8.0) `uv run pytest` passes and reports coverage for `encrypted_model_fields`;
+  `uv run python manage.py test` also passes.
+- (0.8.0) The full test suite passes against PostgreSQL and MySQL (locally in
+  containers and in CI).
+- (0.8.0) `actionlint` reports no problems in `.github/workflows/`, and every `uses:`
+  reference is pinned to a 40-character commit SHA.
+- (0.8.0) All CI jobs pass on the pull request that introduces them.
+- (0.8.0) The publish workflow's build-and-test job passes when run locally step by
+  step; the upload job is verified on the first real release.
 
 ## Constraints
 
@@ -78,8 +115,7 @@ Release (0.8.x, not part of the current work):
   (`docs/ai/workflow.md`).
 - `copier update` requires a clean working tree, so earlier steps must be committed
   before the validation commands are updated.
-- `tox.ini` is left as is (apart from removing `[pycodestyle]`) until the 0.8.x CI
-  work.
+- `tox.ini` is removed in 0.8.0 (decided 2026-12-10); CI selects versions with uv.
 - Manual PyPI and GitHub settings (trusted publisher, `pypi` environment) are done by
   the maintainer.
 

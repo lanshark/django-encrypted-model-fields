@@ -291,6 +291,43 @@ Verification:
 
 - Documentation only; `uv run pre-commit run --all-files` passes.
 
+### 2026-12-10 - Plan 0.8.x: pytest, CI, and PyPI publishing
+
+Prompt:
+
+> Continue with the next step. (0.8.x choices: drop tox; PostgreSQL and MySQL on the
+> oldest and newest Python × Django combinations; include fixed integer ranges;
+> publish to PyPI from a GitHub release behind an approval gate. Plan approved step
+> by step on 2026-12-10.)
+
+Intent:
+
+- Move the test runner to pytest with pytest-django and pytest-cov; fix coverage
+  configuration.
+- Let the test app run against PostgreSQL and MySQL; add CI on GitHub Actions with a
+  SQLite matrix, a lowest-versions job, and PostgreSQL/MySQL on the oldest and newest
+  combinations; remove tox.
+- Add a publish workflow: build, test the built wheel, wait for approval in the `pypi`
+  environment, upload with trusted publishing.
+- Prepare release 0.8.0.
+
+Affected documents:
+
+- `features/packaging-tooling/feature.md`
+- `docs/adr/0003-github-actions-ci-and-trusted-publishing.md`
+- `docs/vision.md` (Release Path), `docs/architecture.md` (Decided Changes)
+
+Implementation summary:
+
+- Step 0 (documentation only): 0.8.x requirements and acceptance criteria, ADR 0003,
+  and Release Path / Decided Changes updates. Code steps 1–6 follow, each as its own
+  commit after maintainer review.
+- Rewrapped overlong bullets in `docs/architecture.md` (wording unchanged).
+
+Verification:
+
+- Documentation only; no code changed.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

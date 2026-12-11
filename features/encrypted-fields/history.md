@@ -343,6 +343,33 @@ Verification:
 - `uv build`: the wheel contains `__init__.py`, `fields.py`, and the management
   command only.
 
+### 2026-12-10 - Plan 0.8.x: fixed integer ranges
+
+Prompt:
+
+> Continue with the next step. (0.8.x choices: drop tox; PostgreSQL and MySQL on the
+> oldest and newest Python × Django combinations; include fixed integer ranges;
+> publish to PyPI from a GitHub release behind an approval gate. Plan approved step
+> by step on 2026-12-10.)
+
+Intent:
+
+- Schedule the fixed integer ranges for 0.8.0 (step 4 of the 0.8.x plan): integer
+  validators use a fixed table of limits per field type instead of the default
+  database connection.
+
+Affected documents:
+
+- `features/encrypted-fields/feature.md`
+
+Implementation summary:
+
+- Step 0 (documentation only): requirement and acceptance criterion updated.
+
+Verification:
+
+- Documentation only; no code changed.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.
