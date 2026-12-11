@@ -50,9 +50,12 @@ Components, all in `encrypted_model_fields/`:
   - `deconstruct`: removes `max_length` from migrations; `max_length` still applies
     to form and model validation.
 - **Concrete fields**. `EncryptedCharField`, `EncryptedTextField`,
-  `EncryptedEmailField`, `EncryptedDateField`, `EncryptedDateTimeField` (makes naive
-  values timezone-aware with the default timezone when `USE_TZ` is on), and
-  `EncryptedBooleanField` (stores `'1'` or `'0'`).
+  `EncryptedEmailField`, `EncryptedDateField`, `EncryptedDateTimeField`, and
+  `EncryptedBooleanField` (stores `'1'` or `'0'`). `EncryptedDateTimeField` saves
+  `isoformat()` (offset included when aware) on every backend, and on load with
+  `USE_TZ` makes values without an offset aware in `connection.timezone`, which is
+  how rows written before 0.7.0 on SQLite and MySQL were stored. Its `to_python` makes
+  naive non-database values aware in the default time zone.
 - **`EncryptedNumberMixin`** and the integer fields. Replace Django's range validators
   with ones derived from the class name, via
   `django.db.connection.ops.integer_field_range`. This avoids looking up limits for
@@ -123,9 +126,11 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
   `docs/vision.md`). Saving can no longer encrypt a value twice.
 - **Lookups raise.** Lookups other than `isnull` on encrypted fields raise a clear
   error. A system check warns about `unique`, `db_index`, or `primary_key`.
-- **Datetimes read naive values as UTC.** `EncryptedDateTimeField` interprets a stored
-  naive value as UTC, which also corrects rows already written on SQLite and MySQL.
-  New saves store an ISO 8601 string that includes the offset.
+- **Datetimes read naive values in the connection time zone** (done in step 7,
+  2026-12-10). `EncryptedDateTimeField` interprets a stored naive value in
+  `connection.timezone` (UTC unless the database sets `TIME_ZONE`), which also corrects
+  rows already written on SQLite and MySQL. New saves store an ISO 8601 string that
+  includes the offset.
 - **Key rotation command.** A management command re-encrypts every encrypted field
   with the newest key via `MultiFernet.rotate()`, in batches.
 - **New field types.** Decimal, Float, JSON, UUID, URL, Time, PositiveBigInteger.

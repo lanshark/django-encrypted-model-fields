@@ -55,7 +55,7 @@ Saving and loading:
   value that is not a Fernet token is returned as plaintext, so existing unencrypted
   columns can be migrated by loading and re-saving records. A value that is a Fernet
   token but cannot be decrypted still raises.
-- (0.7.0) `EncryptedDateTimeField` stores an ISO 8601 string that includes the UTC
+- `EncryptedDateTimeField` stores an ISO 8601 string that includes the UTC
   offset. When loading with `USE_TZ = True`, a stored value without an offset is
   interpreted in `connection.timezone` (UTC unless the database sets `TIME_ZONE`).
   See ADR 0002.
@@ -85,7 +85,7 @@ Queries:
   `DecryptionError`; with `FIELD_ENCRYPTION_ALLOW_PLAINTEXT = True` it still raises.
 - With `FIELD_ENCRYPTION_ALLOW_PLAINTEXT = True`, a plaintext stored value is
   returned unchanged and is encrypted when the record is saved.
-- (0.7.0) Under `TIME_ZONE = "America/New_York"` on SQLite, an aware datetime saved and
+- Under `TIME_ZONE = "America/New_York"` on SQLite, an aware datetime saved and
   reloaded is equal to the original; a row written by 0.6.x code reads back
   correctly.
 - (0.7.0) `filter(enc_char_field="x")` raises `FieldError`;

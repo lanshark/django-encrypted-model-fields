@@ -136,6 +136,10 @@ class EncryptedMixin:
                 raise DecryptionError(
                     f"Could not decrypt {self.model._meta.label}.{self.name} with the configured FIELD_ENCRYPTION_KEY."
                 ) from e
+        return self._from_db_plaintext(value, connection)
+
+    def _from_db_plaintext(self, value, connection):
+        """Convert a decrypted database value to its Python type."""
         return self.to_python(value)
 
     def get_db_prep_save(self, value, connection):
@@ -171,6 +175,22 @@ class EncryptedDateField(EncryptedMixin, django.db.models.DateField):
 
 
 class EncryptedDateTimeField(EncryptedMixin, django.db.models.DateTimeField):
+    def get_db_prep_save(self, value, connection):
+        # Store ISO 8601 with the offset on every backend, instead of the backend's
+        # adapted value (SQLite and MySQL drop the offset). See ADR 0002.
+        value = self.get_prep_value(value)
+        if value is None:
+            return value
+        return encrypt_str(value.isoformat()).decode("utf-8")
+
+    def _from_db_plaintext(self, value, connection):
+        # Rows written before 0.7.0 on SQLite and MySQL have no offset and are in the
+        # connection's time zone, which is how Django itself reads these backends.
+        value = super().to_python(value)
+        if value is not None and settings.USE_TZ and timezone.is_naive(value):
+            value = timezone.make_aware(value, connection.timezone)
+        return value
+
     # credit to Oleg Pesok...
     def to_python(self, value):
         value = super().to_python(value)

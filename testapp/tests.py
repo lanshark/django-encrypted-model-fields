@@ -4,7 +4,6 @@ from unittest import mock
 import cryptography.fernet
 from django.forms import ModelForm
 from django.test import TestCase
-from django.utils import timezone
 
 import encrypted_model_fields.fields
 
@@ -63,9 +62,6 @@ class TestModelTestCase(TestCase):
         self.assertEqual(inst.enc_date_field, test_date)
         self.assertEqual(inst.enc_date_now_field, datetime.date.today())
         self.assertEqual(inst.enc_date_now_add_field, datetime.date.today())
-        # be careful about sqlite testing, which doesn't support native dates
-        if timezone.is_naive(inst.enc_datetime_field):
-            inst.enc_datetime_field = timezone.make_aware(inst.enc_datetime_field, datetime.timezone.utc)
         self.assertEqual(inst.enc_datetime_field, test_datetime)
         self.assertEqual(inst.enc_boolean_field, False)
         self.assertEqual(inst.enc_integer_field, -123456789)
@@ -192,9 +188,6 @@ class TestModelTestCase(TestCase):
             self.assertEqual(inst.enc_date_field, test_date)
             self.assertEqual(inst.enc_date_now_field, test_date_today)
             self.assertEqual(inst.enc_date_now_add_field, test_date_today)
-            # be careful about sqlite testing, which doesn't support native dates
-            if timezone.is_naive(inst.enc_datetime_field):
-                inst.enc_datetime_field = timezone.make_aware(inst.enc_datetime_field, datetime.timezone.utc)
             self.assertEqual(inst.enc_datetime_field, test_datetime)
             self.assertEqual(inst.enc_boolean_field, True)
             self.assertEqual(inst.enc_integer_field, 123456789)
@@ -220,9 +213,6 @@ class TestModelTestCase(TestCase):
             self.assertEqual(inst.enc_date_field, test_date)
             self.assertEqual(inst.enc_date_now_field, test_date_today)
             self.assertEqual(inst.enc_date_now_add_field, test_date_today)
-            # be careful about sqlite testing, which doesn't support native dates
-            if timezone.is_naive(inst.enc_datetime_field):
-                inst.enc_datetime_field = timezone.make_aware(inst.enc_datetime_field, datetime.timezone.utc)
             self.assertEqual(inst.enc_datetime_field, test_datetime)
             self.assertEqual(inst.enc_boolean_field, True)
             self.assertEqual(inst.enc_integer_field, 123456789)

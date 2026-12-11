@@ -190,6 +190,58 @@ Verification:
 - `uv run pre-commit run --all-files`: all hooks pass (ruff format reflowed one file on
   the first run).
 
+### 2026-12-10 - Step 7: store datetimes with their offset
+
+Prompt:
+
+> Commit, start step 7.
+
+Intent:
+
+- `EncryptedDateTimeField` stores `isoformat()` (with the UTC offset when aware)
+  instead of the backend's adapted string (ADR 0002).
+- On load with `USE_TZ = True`, interpret values without an offset in
+  `connection.timezone`, which reads rows written by 0.6.x correctly.
+- Test under a non-UTC `TIME_ZONE`, including a legacy-format row, and remove the
+  tests' "make naive values aware" workarounds that could hide this bug.
+
+Affected documents:
+
+- `features/encrypted-fields/feature.md`
+- `docs/architecture.md` (System Overview, Decided Changes)
+
+Implementation summary:
+
+- `fields.py`: `EncryptedMixin.from_db_value` now hands the decrypted text to a
+  `_from_db_plaintext(value, connection)` hook (default: `to_python`).
+  `EncryptedDateTimeField` overrides `get_db_prep_save` to encrypt
+  `get_prep_value(value).isoformat()` instead of the backend-adapted string, and
+  overrides `_from_db_plaintext` to parse with Django's `DateTimeField.to_python` and
+  make naive values aware in `connection.timezone` when `USE_TZ` is on. Its existing
+  `to_python` (naive values aware in the default time zone) still applies to
+  non-database input.
+- New `testapp/test_datetimes.py` (6 tests) under `TIME_ZONE = "America/New_York"`:
+  UTC round-trip; Asia/Tokyo round-trip keeping its +09:00 offset; stored text is
+  `2020-06-01T12:00:00+00:00`; a legacy naive row reads as UTC; a legacy
+  offset-bearing row (PostgreSQL style) reads unchanged; naive round-trip with
+  `USE_TZ = False`.
+- `testapp/tests.py`: removed three "make naive values aware" workarounds (and the
+  now-unused `timezone` import), so the existing tests assert aware values directly.
+- Behavior note for the CHANGELOG: datetimes saved on SQLite and MySQL under a
+  non-UTC `TIME_ZONE` no longer shift by the UTC offset; existing rows read correctly
+  without a data migration and switch to the new stored format when re-saved.
+
+Verification:
+
+- Before the fix, 4 of the 6 new tests failed (UTC and Tokyo round-trips, stored
+  format, legacy naive row); the legacy offset row and `USE_TZ = False` tests passed,
+  as expected for behavior that must not change.
+- After the fix: `uv run python manage.py test` passes all 33 tests.
+- Python 3.10 with Django 5.2 and cryptography 42.0.0 (lowest-direct): 33 tests pass.
+- `uv run pre-commit run --all-files`: all hooks pass.
+- Not covered: MySQL and PostgreSQL were not run (no CI databases until 0.8.x); their
+  legacy formats are exercised by writing those strings directly in SQLite.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.
