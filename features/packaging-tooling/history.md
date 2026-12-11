@@ -641,6 +641,90 @@ Verification:
   `LICENSE`, and the `.github/ISSUE_TEMPLATE/` file list.
 - `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
 
+### 2026-12-11 - Issue #6: contributor documents and templates
+
+Prompt:
+
+> Start work on issue #6.
+
+Intent:
+
+- Implement the "Repository and release tooling (1.0.0)" requirements for issue #6:
+  `CONTRIBUTING.md`, `SECURITY.md`, `.github/ISSUE_TEMPLATE/` (bug report, feature
+  request, documentation, question, `config.yml`), and a pull request template,
+  adapted from `lanshark/django-copier` to this package; extend LANshark's years in
+  `LICENSE` to 2017-2026, keeping both copyright notices.
+- Repository facts that shape the adaptation: GitHub Discussions is off (no
+  Discussions contact link); private vulnerability reporting is on (`SECURITY.md`
+  points to it instead of an email address); the existing labels are `bug`,
+  `enhancement`, `documentation`, and `question` (no `triage` label).
+
+Affected documents:
+
+- `features/packaging-tooling/feature.md`, `README.md`, `docs/architecture.md`
+
+Implementation summary:
+
+- `CONTRIBUTING.md`: the django-copier structure (before you start, setup, making a
+  change, pull requests, code style, help, license), rewritten for this package: uv,
+  pytest, pre-commit, `DB_BACKEND` databases, the document-first workflow, CHANGELOG
+  and README expectations, and `docs/ai/standards/python.md`.
+- `SECURITY.md`: supported versions (latest release only), private reporting through
+  GitHub's form (django-copier's version gives an email address; not copied), a
+  warning not to include keys or production data, scope (the package and its
+  automation; key storage, decrypted values in the application, and database-visible
+  metadata are outside it), and disclosure.
+- `.github/ISSUE_TEMPLATE/`: bug report (area, reproduction, versions including the
+  database, driver, and time zone settings, upgrade checkbox), feature request
+  (category, effect on stored data, a note on what can't be supported by design),
+  documentation, question, and `config.yml` (private report form, README,
+  CHANGELOG). Shorter than django-copier's: Copier, Docker, and deployment fields
+  removed. Labels limited to existing ones.
+- `.github/pull_request_template.md`: summary, related issues, type, stored data and
+  compatibility, testing (including databases), documentation checklist.
+- `LICENSE`: `2017-21` became `2017-2026` for LANshark; FounderTherapy unchanged.
+- `README.md` Development links to CONTRIBUTING.md and SECURITY.md (absolute URLs,
+  for PyPI); `CHANGELOG.md` "Unreleased" entry; `docs/architecture.md` layout and
+  Decided Changes; `feature.md` requirements and status.
+
+Verification:
+
+- Issue forms parse as YAML, have `name`, `description`, and `body`, and unique
+  field ids; labels are all existing repository labels. GitHub validates issue forms
+  only on the default branch, so the forms are checked again after merge.
+- The `security/advisories/new` link works because private vulnerability reporting
+  is enabled (checked with the GitHub API).
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
+### 2026-12-11 - Issue #6 follow-up: GitHub Discussions
+
+Prompt:
+
+> Add a Closes #6, and I turned on discussions, so update that and then commit and
+> open a PR.
+
+Intent:
+
+- The maintainer enabled GitHub Discussions (categories include Q&A and Ideas), so
+  the "no Discussions link" adaptation in the entry above no longer applies.
+
+Implementation summary:
+
+- `.github/ISSUE_TEMPLATE/config.yml`: contact links for Discussions Q&A ("Ask a
+  question") and Ideas ("Share an idea").
+- Question and feature request forms point to Q&A and Ideas for open-ended
+  questions and early ideas.
+- `CONTRIBUTING.md` Getting Help: questions and early ideas go to Discussions;
+  issues for bugs, well-defined requests, and specific questions; no security
+  reports in discussions either.
+- `feature.md` requirement updated. The pull request uses "Closes #6".
+
+Verification:
+
+- `has_discussions` is true and the `q-a` and `ideas` category slugs exist (GitHub
+  API).
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

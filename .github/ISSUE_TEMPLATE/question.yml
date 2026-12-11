@@ -1,0 +1,58 @@
+name: "Question / Help"
+description: "Ask a question about using django-encrypted-model-fields"
+title: "[Question]: "
+labels: ["question"]
+body:
+    - type: markdown
+      attributes:
+          value: |
+              Before asking, please check the README: it covers key generation, key rotation, querying, decryption errors, migrating plaintext columns, and upgrading from 0.6.5. Never paste real encryption keys or production data.
+
+              For open-ended questions or advice, [GitHub Discussions (Q&A)](https://github.com/lanshark/django-encrypted-model-fields/discussions/categories/q-a) is usually a better place. Use this form for a specific question about the package's behavior.
+
+    - type: dropdown
+      id: category
+      attributes:
+          label: "Topic"
+          options:
+              - "Installation or setup"
+              - "Keys and key rotation"
+              - "Querying encrypted fields"
+              - "Decryption errors"
+              - "Migrating existing data"
+              - "Upgrading from an earlier version"
+              - "Other"
+      validations:
+          required: true
+
+    - type: textarea
+      id: question
+      attributes:
+          label: "Your Question"
+      validations:
+          required: true
+
+    - type: textarea
+      id: tried
+      attributes:
+          label: "What You've Tried"
+          description: "Code, settings, or documentation you've already looked at."
+
+    - type: textarea
+      id: environment
+      attributes:
+          label: "Environment"
+          value: |
+              - django-encrypted-model-fields version:
+              - Django version:
+              - Database:
+
+    - type: checkboxes
+      id: checklist
+      attributes:
+          label: "Pre-submission Checklist"
+          options:
+              - label: "I've checked the README"
+                required: true
+              - label: "I've searched existing issues"
+                required: true

@@ -1,0 +1,76 @@
+name: "Feature Request"
+description: "Suggest a new field type, setting, command, or other enhancement"
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+    - type: markdown
+      attributes:
+          value: |
+              Thanks for suggesting an improvement. Some requests can't be supported by design: Fernet encryption is randomized, so encrypted values can't be filtered, indexed, or kept unique by the database. See the README's "Querying Encrypted Fields" section.
+
+              To discuss an idea before it's ready to be a request, use [GitHub Discussions (Ideas)](https://github.com/lanshark/django-encrypted-model-fields/discussions/categories/ideas).
+
+    - type: dropdown
+      id: category
+      attributes:
+          label: "Category"
+          options:
+              - "New encrypted field type"
+              - "Key handling or rotation"
+              - "Settings or configuration"
+              - "Management command"
+              - "Django or Python version support"
+              - "Documentation"
+              - "Other"
+      validations:
+          required: true
+
+    - type: textarea
+      id: problem
+      attributes:
+          label: "Problem / Use Case"
+          description: "What are you trying to do, and what makes it hard today?"
+      validations:
+          required: true
+
+    - type: textarea
+      id: proposed-solution
+      attributes:
+          label: "Proposed Solution"
+          description: "How would you like it to work?"
+      validations:
+          required: true
+
+    - type: textarea
+      id: example-usage
+      attributes:
+          label: "Example Usage"
+          description: "A short example of the model, setting, or command you have in mind."
+          render: "python"
+
+    - type: textarea
+      id: alternatives
+      attributes:
+          label: "Alternatives Considered"
+          description: "Other approaches or workarounds you've considered."
+
+    - type: dropdown
+      id: stored-data
+      attributes:
+          label: "Effect on Stored Data"
+          description: "Would this change how existing values are stored or read?"
+          options:
+              - "No, existing data is unaffected"
+              - "Yes, existing data would need a migration"
+              - "Not sure"
+      validations:
+          required: true
+
+    - type: checkboxes
+      id: checklist
+      attributes:
+          label: "Pre-submission Checklist"
+          options:
+              - label: "I've searched existing issues to make sure this isn't a duplicate"
+                required: true
+              - label: "I'd be willing to submit a pull request for this"
