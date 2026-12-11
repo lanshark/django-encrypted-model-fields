@@ -153,7 +153,7 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
   `docs/adr/0001-use-uv-and-uv-build.md`.
 - **Release publishing.** In 0.8.x, a GitHub Actions workflow builds, tests, and
   publishes to PyPI with trusted publishing when a GitHub release is published.
-  Until then, releases are published by hand with `uv publish`.
+  0.7.0 was released on GitHub only and is not published to PyPI.
 - **Test runner.** pytest with pytest-django; existing `TestCase` tests stay valid.
   Fix the suite for Django ≥ 5.0 and bring the `testapp` migration up to date before
   CI is enabled.

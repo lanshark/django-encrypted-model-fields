@@ -256,6 +256,41 @@ Verification:
 - Not done (needs separate approval): merging, tagging, GitHub release, PyPI
   upload.
 
+### 2026-12-10 - Record that 0.7.0 is not published to PyPI
+
+Prompt:
+
+> I do not intend to release 0.7.0 to PyPI. Yes, update docs.
+
+Intent:
+
+- 0.7.0 was released as GitHub tag and release `0.7.0` (merge commit `0056d5d`) and
+  will not be uploaded to PyPI. Update the documents that said it would be published
+  by hand with `uv publish`, and mark the 0.7.0 packaging requirements as done.
+- The 0.8.x publish workflow is unchanged.
+
+Affected documents:
+
+- `docs/vision.md` (Release Path)
+- `docs/architecture.md` (Decided Changes)
+- `features/packaging-tooling/feature.md` (Status)
+
+Implementation summary:
+
+- `docs/vision.md`: the 0.7.0 Release Path item now says it was released on GitHub
+  only, not PyPI.
+- `docs/architecture.md`: the Release publishing item no longer says releases are
+  published by hand until 0.8.x.
+- `features/packaging-tooling/feature.md`: Status marks the 0.7.0 packaging and
+  tooling requirements implemented and released (GitHub only); 0.8.x release
+  requirements remain proposed.
+- `docs/adr/0001-use-uv-and-uv-build.md` is accepted and is not rewritten; its
+  "published by hand until 0.8.x" wording is superseded by this decision.
+
+Verification:
+
+- Documentation only; `uv run pre-commit run --all-files` passes.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

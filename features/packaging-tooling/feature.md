@@ -8,9 +8,11 @@ users get correct metadata on PyPI.
 
 ## Status
 
-Proposed (0.7.0 and 0.8.x; see `docs/vision.md`, Release Path)
+Packaging and Tooling (0.7.0): implemented and released on GitHub as `0.7.0` on
+2026-12-10 (not published to PyPI). Release (0.8.x): proposed. See `docs/vision.md`,
+Release Path.
 
-Current state: Poetry (`poetry-core`) build with `[tool.poetry]` metadata,
+State before 0.7.0: Poetry (`poetry-core`) build with `[tool.poetry]` metadata,
 `poetry.lock`, the version duplicated in `pyproject.toml` and
 `encrypted_model_fields/__init__.py`, flake8/pycodestyle configuration without
 pre-commit, and a Travis configuration that no longer runs.
