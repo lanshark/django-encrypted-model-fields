@@ -222,6 +222,40 @@ Verification:
 
 - See `features/encrypted-fields/history.md` (step 9).
 
+### 2026-12-10 - Prepare the 0.7.0 release
+
+Prompt:
+
+> Commit, prep 0.7.0.
+
+Intent:
+
+- Set the version to 0.7.0 in `pyproject.toml` (the only place it is declared) and
+  refresh `uv.lock`.
+- Write the 0.7.0 CHANGELOG entry from the behavior notes recorded in steps 1–9,
+  with breaking changes first.
+- Do not tag, release, or publish; those need separate approval.
+
+Affected documents:
+
+- `CHANGELOG.md`
+- `features/packaging-tooling/history.md`
+
+Implementation summary:
+
+- `pyproject.toml`: `version = "0.7.0"`; `uv.lock` updated (project v0.6.5 -> v0.7.0).
+- `CHANGELOG.md`: 0.7.0 entry grouped as breaking changes, fixes, new, and packaging
+  and development, compiled from the behavior notes in steps 1–9 of both features.
+
+Verification:
+
+- `encrypted_model_fields.__version__` reports `0.7.0`.
+- `uv build` produces `django_encrypted_model_fields-0.7.0` wheel and sdist with
+  `Version: 0.7.0`.
+- `uv run pre-commit run --all-files` and the 44 tests pass.
+- Not done (needs separate approval): merging, tagging, GitHub release, PyPI
+  upload.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.
