@@ -95,16 +95,17 @@ Fernet decrypt → wrapped field's `to_python` → Python value.
 ├── testapp/                 # Django app used only by the test suite
 │   ├── models.py            # TestModel with one field of each encrypted type
 │   ├── migrations/          # 0001_initial
-│   ├── settings.py          # test settings: SQLite, TIME_ZONE=UTC, fixed test key
+│   ├── settings.py          # test settings: DB_BACKEND (default SQLite), test key
 │   ├── test_key_settings.py # FIELD_ENCRYPTION_KEY parsing tests
 │   └── tests.py             # round-trip, raw storage, rotation, validation tests
 ├── manage.py                # runs with DJANGO_SETTINGS_MODULE=testapp.settings
-├── pyproject.toml           # [project] metadata, uv_build backend, dev dependency group
+├── pyproject.toml           # [project] metadata, uv_build backend, dependency groups
 ├── uv.lock
-├── tox.ini                  # Python × Django test matrix
 ├── .pre-commit-config.yaml  # file checks, ruff, uv-lock, makemigrations --check
 ├── .git-blame-ignore-revs   # formatting commits skipped by git blame
-├── .coveragerc
+├── .github/workflows/ci.yml # lint, SQLite matrix, lowest versions, PostgreSQL, MySQL
+├── .github/workflows/publish.yml # on release: check tag, build, test wheel, upload
+├── .github/dependabot.yml   # weekly updates for actions and uv dependencies
 ├── CHANGELOG.md, README.md, LICENSE
 ```
 
@@ -116,17 +117,20 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
 `features/packaging-tooling/`. The release each change belongs to is in
 `docs/vision.md` (Release Path).
 
-- **Lazy crypter** (done in step 5, 2026-12-10). Build the `MultiFernet` on first use, cache it, and rebuild it when
-  Django's `setting_changed` signal fires for `FIELD_ENCRYPTION_KEY`. Importing the
-  fields will no longer need a key, `generate_encryption_key` works in any project,
-  and `override_settings` works in tests (removing the manual `CRYPTER` resets).
-- **Decrypt only in `from_db_value`** (done in step 6, 2026-12-10). `to_python` does type conversion only, as in
-  Django's own fields, so form input is never decrypted.
-- **Decryption failures raise** (done in step 6, 2026-12-10). `InvalidToken` raises an error by default. An opt-in
-  setting allows plaintext pass-through for migrating unencrypted columns (see
-  `docs/vision.md`). Saving can no longer encrypt a value twice.
-- **Lookups raise** (done in step 8, 2026-12-10). Lookups other than `isnull` on encrypted fields raise a clear
-  error. A system check warns about `unique`, `db_index`, or `primary_key`.
+- **Lazy crypter** (done in step 5, 2026-12-10). Build the `MultiFernet` on first use,
+  cache it, and rebuild it when Django's `setting_changed` signal fires for
+  `FIELD_ENCRYPTION_KEY`. Importing the fields will no longer need a key,
+  `generate_encryption_key` works in any project, and `override_settings` works in tests
+  (removing the manual `CRYPTER` resets).
+- **Decrypt only in `from_db_value`** (done in step 6, 2026-12-10). `to_python` does
+  type conversion only, as in Django's own fields, so form input is never decrypted.
+- **Decryption failures raise** (done in step 6, 2026-12-10). `InvalidToken` raises an
+  error by default. An opt-in setting allows plaintext pass-through for migrating
+  unencrypted columns (see `docs/vision.md`). Saving can no longer encrypt a value
+  twice.
+- **Lookups raise** (done in step 8, 2026-12-10). Lookups other than `isnull` on
+  encrypted fields raise a clear error. A system check warns about `unique`, `db_index`,
+  or `primary_key`.
 - **Datetimes read naive values in the connection time zone** (done in step 7,
   2026-12-10). `EncryptedDateTimeField` interprets a stored naive value in
   `connection.timezone` (UTC unless the database sets `TIME_ZONE`), which also corrects
@@ -135,28 +139,37 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
 - **Key rotation command.** A management command re-encrypts every encrypted field
   with the newest key via `MultiFernet.rotate()`, in batches.
 - **New field types.** Decimal, Float, JSON, UUID, URL, Time, PositiveBigInteger.
-- **Supported versions** (packaging metadata done in step 2). Django 5.2 LTS and every newer supported release, on
-  Python 3.10+ (each Django release sets its own Python minimum).
-- **CI.** GitHub Actions replaces Travis (`.travis.yml` removed in step 9). It runs the Python × Django matrix against
-  SQLite, PostgreSQL, and MySQL.
-- **Fixed integer ranges.** Integer field validators use the standard limits for each
-  field type, the same on every supported backend, instead of asking the default
-  database connection. This works in multi-database projects.
+- **Supported versions** (packaging metadata done in step 2). Django 5.2 LTS and every
+  newer supported release, on Python 3.10+ (each Django release sets its own Python
+  minimum).
+- **CI** (0.8.0). GitHub Actions replaces Travis (`.travis.yml` removed in 0.7.0) and
+  tox (removed in 0.8.0). It runs pre-commit; SQLite tests on every supported Python ×
+  Django combination; a lowest-versions job; and PostgreSQL and MySQL tests on the
+  oldest and newest combinations. Actions are pinned to commit SHAs and updated by
+  Dependabot. See `docs/adr/0003-github-actions-ci-and-trusted-publishing.md`.
+- **Fixed integer ranges** (done in 0.8.x step 4, 2026-12-10). Integer field
+  validators use the standard limits for each field type
+  (`BaseDatabaseOperations.integer_field_ranges`), the same on every supported
+  backend, instead of asking the default database connection. This works in
+  multi-database projects.
 - **Dead code removed** (done in step 9, 2026-12-10). Delete `calc_encrypted_length`,
   `EncryptedNumberMixin.max_length`, the empty `encrypted_model_fields/settings.py`,
   the root `wsgi.py`, and `.travis.yml`. Correct the README: encrypted columns are
   always text, and `max_length` applies only to validation.
-- **Packaging with uv** (done in step 2, 2026-12-10). `pyproject.toml` uses the standard `[project]` table and the
-  `uv_build` backend; development tools live in `[dependency-groups]`; `uv.lock`
-  replaces `poetry.lock`. The version is kept only in `pyproject.toml`, and
-  `encrypted_model_fields.__version__` reads it with `importlib.metadata`. See
-  `docs/adr/0001-use-uv-and-uv-build.md`.
-- **Release publishing.** In 0.8.x, a GitHub Actions workflow builds, tests, and
-  publishes to PyPI with trusted publishing when a GitHub release is published.
-  0.7.0 was released on GitHub only and is not published to PyPI.
-- **Test runner.** pytest with pytest-django; existing `TestCase` tests stay valid.
-  Fix the suite for Django ≥ 5.0 and bring the `testapp` migration up to date before
-  CI is enabled.
+- **Packaging with uv** (done in step 2, 2026-12-10). `pyproject.toml` uses the standard
+  `[project]` table and the `uv_build` backend; development tools live in
+  `[dependency-groups]`; `uv.lock` replaces `poetry.lock`. The version is kept only in
+  `pyproject.toml`, and `encrypted_model_fields.__version__` reads it with
+  `importlib.metadata`. See `docs/adr/0001-use-uv-and-uv-build.md`.
+- **Release publishing** (done in 0.8.x step 5, 2026-12-10).
+  `.github/workflows/publish.yml` checks the tag against the version, builds and tests
+  the wheel when a GitHub release is published, then uploads it to PyPI with trusted
+  publishing after the maintainer approves the `pypi` environment. 0.7.0 was released on
+  GitHub only and is not published to PyPI. See ADR 0003.
+- **Test runner** (0.8.0). pytest with pytest-django and pytest-cov; existing
+  `TestCase` tests stay valid. The test app can run against PostgreSQL and MySQL,
+  selected by environment variables. (The Django ≥ 5.0 fixes and the `testapp`
+  migration landed in 0.7.0.)
 - **Lint and format** (done in steps 3–4, 2026-12-10). ruff (lint and format) replaces
   flake8 and pycodestyle, run through pre-commit together with standard file checks,
   a `uv-lock` hook, and a `makemigrations --check` hook. The workflow's validation
@@ -176,8 +189,13 @@ The agent development flow is defined in `docs/ai/workflow.md`.
   set only in `pyproject.toml`; add a `CHANGELOG.md` entry for each release.
   Supported: Python 3.10+ and Django 5.2 to 6.x (`requires-python`, dependency
   bounds, and classifiers in `pyproject.toml`).
-- **Tests.** Django's test runner: `uv run python manage.py test` (settings in
-  `testapp.settings`, SQLite). `tox` runs the Python × Django matrix in `tox.ini`.
+- **Tests.** `uv run pytest` (pytest-django with `testapp.settings`; coverage of
+  `encrypted_model_fields` via pytest-cov, configured in `pyproject.toml`). SQLite by
+  default; `DB_BACKEND=postgres` or `mysql` with the `DB_*` connection variables and
+  the matching dependency group (`postgres`: psycopg 3; `mysql`: mysqlclient) runs
+  the suite on those databases.
+  `uv run python manage.py test` runs the same tests with Django's runner. CI
+  (`.github/workflows/ci.yml`) runs the version matrix; there is no tox.
   Tests change keys with `override_settings(FIELD_ENCRYPTION_KEY=...)`; the cached
   crypter is rebuilt automatically.
 - **Lint and format.** `uv run pre-commit run --all-files` runs ruff (lint and format,

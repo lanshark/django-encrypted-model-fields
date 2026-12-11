@@ -291,6 +291,306 @@ Verification:
 
 - Documentation only; `uv run pre-commit run --all-files` passes.
 
+### 2026-12-10 - Plan 0.8.x: pytest, CI, and PyPI publishing
+
+Prompt:
+
+> Continue with the next step. (0.8.x choices: drop tox; PostgreSQL and MySQL on the
+> oldest and newest Python × Django combinations; include fixed integer ranges;
+> publish to PyPI from a GitHub release behind an approval gate. Plan approved step
+> by step on 2026-12-10.)
+
+Intent:
+
+- Move the test runner to pytest with pytest-django and pytest-cov; fix coverage
+  configuration.
+- Let the test app run against PostgreSQL and MySQL; add CI on GitHub Actions with a
+  SQLite matrix, a lowest-versions job, and PostgreSQL/MySQL on the oldest and newest
+  combinations; remove tox.
+- Add a publish workflow: build, test the built wheel, wait for approval in the `pypi`
+  environment, upload with trusted publishing.
+- Prepare release 0.8.0.
+
+Affected documents:
+
+- `features/packaging-tooling/feature.md`
+- `docs/adr/0003-github-actions-ci-and-trusted-publishing.md`
+- `docs/vision.md` (Release Path), `docs/architecture.md` (Decided Changes)
+
+Implementation summary:
+
+- Step 0 (documentation only): 0.8.x requirements and acceptance criteria, ADR 0003,
+  and Release Path / Decided Changes updates. Code steps 1–6 follow, each as its own
+  commit after maintainer review.
+- Rewrapped overlong bullets in `docs/architecture.md` (wording unchanged).
+
+Verification:
+
+- Documentation only; no code changed.
+
+### 2026-12-10 - 0.8.x step 1: pytest
+
+Prompt:
+
+> Commit, start step 1.
+
+Intent:
+
+- Add pytest, pytest-django, and pytest-cov to the dev group and configure them in
+  `pyproject.toml`; existing tests run unchanged and `manage.py test` keeps working.
+- Move coverage configuration into `pyproject.toml` and remove the broken
+  `.coveragerc`.
+- After the step is committed, set the workflow's test command to `uv run pytest`
+  with `copier update` (needs a clean tree).
+
+Affected documents:
+
+- `features/packaging-tooling/feature.md`
+- `docs/architecture.md` (Conventions)
+- `docs/ai/workflow.md` (Validation, via `copier update`)
+
+Implementation summary:
+
+- `pyproject.toml`: dev group adds `pytest>=8`, `pytest-cov>=6`, `pytest-django>=4.9`.
+  `[tool.pytest.ini_options]` sets `DJANGO_SETTINGS_MODULE = "testapp.settings"`,
+  collects `tests.py` and `test_*.py`, and runs with
+  `--cov --cov-report=term-missing`. `[tool.coverage.run]` measures
+  `encrypted_model_fields` with branch coverage; empty files are skipped in reports.
+- Removed `.coveragerc` (it pointed at `encrypted_fields/*` and a plugin that is no
+  longer installed). `uv.lock` updated.
+- `docs/architecture.md` Tests convention and the pytest acceptance criterion in
+  `feature.md` updated.
+- Committed as `0357cb0`; `copier update` set `test_cmd = "uv run pytest"` in
+  `869d1e6`.
+
+Verification:
+
+- `uv run pytest`: 44 passed (plus 7 subtests) on Python 3.15 / Django 6.1.4; coverage
+  93% overall, `fields.py` 96%. `generate_encryption_key.py` shows 0% because its
+  test runs it in a subprocess, which coverage does not follow.
+- `uv run python manage.py test`: 44 tests pass.
+- Lowest-direct on Python 3.10 (pytest 8.0.0, pytest-django 4.9.0, pytest-cov 6.0.0,
+  Django 5.2): 44 passed.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
+### 2026-12-10 - 0.8.x step 2: PostgreSQL and MySQL in the test app
+
+Prompt:
+
+> Commit, start step 2.
+
+Intent:
+
+- `testapp/settings.py` selects the database from environment variables, SQLite by
+  default.
+- Add `postgres` (psycopg 3) and `mysql` (mysqlclient) dependency groups.
+- Run the full suite against real PostgreSQL and MySQL in local containers.
+
+Affected documents:
+
+- `features/packaging-tooling/feature.md`
+- `docs/architecture.md` (Conventions), `README.md` (Development)
+
+Implementation summary:
+
+- `testapp/settings.py`: `DB_BACKEND` (`sqlite` default, `postgres`, `mysql`) and
+  `DB_HOST`/`DB_PORT`/`DB_NAME`/`DB_USER`/`DB_PASSWORD` select the database; MySQL
+  uses `utf8mb4` for the connection and test database. An unknown backend raises.
+- `pyproject.toml`: `postgres = ["psycopg[binary]>=3.1.8"]` and
+  `mysql = ["mysqlclient>=2.2.1"]` dependency groups; `uv.lock` updated.
+- README Development section and `docs/architecture.md` Tests convention describe
+  `uv run pytest` and running on PostgreSQL/MySQL.
+
+Verification:
+
+- SQLite: `uv run pytest` 44 passed.
+- MySQL 8.4 (container), Python 3.14 / Django 6.1 in a `python:3.14` container
+  (mysqlclient 2.3.2 built there; this machine has no MySQL client headers):
+  44 passed.
+- PostgreSQL 17 (container), psycopg 3: **3 failed, 41 passed** on both Python 3.15 /
+  Django 6.1.4 and the lowest-direct Python 3.10 / Django 5.2 set
+  (`test_value`, `test_raw_value`, `test_rotating_keys`). Saving any encrypted
+  integer field raises `KeyError: 'TextField'`: `IntegerField.get_db_prep_value`
+  calls `connection.ops.adapt_integerfield_value(value, self.get_internal_type())`,
+  and the PostgreSQL backend's psycopg 3 adapter map has no `"TextField"` entry.
+  Other backends return the value unchanged, so SQLite and MySQL pass. This is a
+  pre-existing bug in `encrypted_model_fields/fields.py`, not caused by this step.
+- A prototype fix (`get_db_prep_save` calls `self.get_prep_value(value)` instead of
+  `super().get_db_prep_save(...)`) passed 44/44 on PostgreSQL at both version sets
+  and on SQLite; it was reverted and is proposed as its own step (encrypted-fields).
+- The "full suite passes against PostgreSQL" acceptance criterion is not met until
+  that fix lands.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
+### 2026-12-10 - 0.8.x step 3: CI workflow
+
+Prompt:
+
+> Commit, start step 3.
+
+Intent:
+
+- Add `.github/workflows/ci.yml`: pre-commit lint; SQLite tests on every supported
+  Python × Django combination; a lowest-versions job; PostgreSQL and MySQL on the
+  oldest and newest combinations. Pin actions to commit SHAs.
+- Add `.github/dependabot.yml` for GitHub Actions and uv dependencies.
+- Remove `tox.ini`.
+
+Affected documents:
+
+- `features/packaging-tooling/feature.md`
+- `docs/architecture.md`, `README.md`
+
+Implementation summary:
+
+- `.github/workflows/ci.yml` (push to `main`, pull requests, manual runs;
+  `contents: read`; stale runs cancelled):
+  - `lint`: `uv sync --locked`, then `pre-commit run --all-files`.
+  - `sqlite`: Python 3.10–3.14 × Django 5.2/6.0/6.1, excluding Django 6.x on 3.10 and
+    3.11 (11 jobs). Each job runs `uv sync --locked`, installs the matrix Django with
+    `uv pip install "Django==X.Y.*"`, then `uv run --no-sync pytest`.
+  - `lowest`: Python 3.10, `uv run --isolated --resolution lowest-direct pytest`.
+  - `postgres`: PostgreSQL 14 (Python 3.10 / Django 5.2) and 18 (Python 3.14 /
+    Django 6.1) as service containers.
+  - `mysql`: MySQL 8.0 (Python 3.10 / Django 5.2) and 8.4 (Python 3.14 / Django 6.1);
+    installs `libmysqlclient-dev` and `pkg-config` to build mysqlclient (changed in
+    the follow-up below).
+  - `actions/checkout` v7.0.1 and `astral-sh/setup-uv` v10.4.2 pinned to commit SHAs;
+    checkout does not persist credentials.
+- `.github/dependabot.yml`: weekly, grouped updates for `github-actions` and `uv`.
+- Removed `tox.ini`.
+- Docs: `docs/architecture.md` layout and Tests convention, `SKILL.md` file list,
+  `feature.md` status, CI database versions, and acceptance criteria.
+
+Verification:
+
+- `actionlint`: no problems. Every `uses:` is pinned to a 40-character SHA.
+- Simulated jobs locally with the workflow's commands: SQLite on Python 3.12 /
+  Django 6.0.11 (44 passed); PostgreSQL 14 on Python 3.10 / Django 5.2.20 (44
+  passed); MySQL 8.0 on Python 3.10 / Django 5.2.20 in a container (44 passed).
+  Earlier in step 2 and the fix: PostgreSQL 17 and MySQL 8.4 on the newest versions.
+- Not yet run on GitHub; the "All CI jobs pass" criterion is checked when the branch
+  is pushed.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
+### 2026-12-10 - 0.8.x step 3 follow-up: MySQL CI jobs
+
+Prompt:
+
+> The 2 mysql tests failed.
+
+Intent:
+
+- Both MySQL jobs in the first CI run on PR #3 (run 48714867918) failed before the
+  tests, in the `apt-get install libmysqlclient-dev pkg-config` step. The other 15
+  jobs passed.
+- Cause: `ubuntu-latest` is the Ubuntu 26.04 image, which already has
+  `libmysqlclient-dev` and `mysql-server` installed. The install upgraded the headers
+  to a newer patch release, which also upgraded `mysql-server`; its postinst script
+  failed on the runner (`dpkg` exit status 1, apt exit code 100).
+
+Affected documents:
+
+- `features/packaging-tooling/history.md` only (no requirement changes).
+
+Implementation summary:
+
+- `.github/workflows/ci.yml`: the MySQL job no longer installs packages. It runs
+  `pkg-config --modversion mysqlclient`, so the job fails clearly if a future runner
+  image drops the headers, then builds mysqlclient as before.
+
+Verification:
+
+- `actionlint`: no problems.
+- Can't reproduce the runner image locally; verified by the next CI run on PR #3.
+
+### 2026-12-10 - 0.8.x step 5: publish workflow
+
+Prompt:
+
+> Commit, start step 5.
+
+Intent:
+
+- Add `.github/workflows/publish.yml`, triggered when a GitHub release is published:
+  build with `uv build`, check that the release tag matches the package version,
+  install the built wheel into a clean environment and run the tests against it,
+  then upload with `uv publish` using PyPI trusted publishing from a job in the
+  protected `pypi` environment.
+- Document the one-time PyPI and GitHub setup the maintainer must do.
+
+Affected documents:
+
+- `features/packaging-tooling/feature.md`
+- `docs/architecture.md`, `README.md`
+
+Implementation summary:
+
+- `.github/workflows/publish.yml`, on `release: published` and `workflow_dispatch`,
+  `contents: read`:
+  - `build`: checks the release tag against `uv version --short` (release runs only;
+    the tag is passed through an environment variable, not interpolated into the
+    script); `uv build`; installs the wheel with
+    `uv run --isolated --no-project --with <wheel> --with pytest --with pytest-django`
+    in `$RUNNER_TEMP/wheel-test` (a copy of `testapp` only), asserts the package is
+    imported from `site-packages`, and runs the tests; uploads `dist/` as an artifact.
+  - `publish`: release runs only; `needs: build`; environment `pypi`;
+    `id-token: write`; downloads `dist/` and runs
+    `uv publish --trusted-publishing always`.
+  - `actions/upload-artifact` v7.0.2 and `actions/download-artifact` v8.0.2 pinned to
+    SHAs, like the others.
+- README "Releasing" section with the release steps and the one-time PyPI and GitHub
+  setup; `feature.md` publishing requirements, criteria, constraints, and status;
+  `docs/architecture.md` layout and Decided Changes.
+
+Verification:
+
+- `actionlint`: no problems; every `uses:` pinned to a SHA.
+- Tag check run locally: tag `0.7.0` passes against version 0.7.0; tag `0.8.0` fails
+  with the error message.
+- Build job simulated locally under bash with the workflow's own script: `uv build`
+  produced the wheel and sdist; the package was imported from the uv cache's
+  `site-packages`, and 48 tests passed against the wheel. (Two fixes found this way:
+  a shell function instead of a word-split variable, and `-o pythonpath=.` so
+  pytest-django finds `testapp` without `manage.py`.)
+- Not run on GitHub: `workflow_dispatch` only works once the workflow is on the
+  default branch, and the upload job needs a real release and the maintainer's PyPI
+  and GitHub setup.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
+### 2026-12-11 - 0.8.x step 6: prepare release 0.8.0
+
+Prompt:
+
+> Commit, start step 6.
+
+Intent:
+
+- Set the version to 0.8.0, turn the CHANGELOG "Unreleased" entry into the 0.8.0
+  entry, and update the status in the vision and feature documents.
+
+Affected documents:
+
+- `CHANGELOG.md`, `docs/vision.md`, `features/packaging-tooling/feature.md`,
+  `features/encrypted-fields/feature.md`
+
+Implementation summary:
+
+- `uv version 0.8.0`: `pyproject.toml` and `uv.lock` set to 0.8.0.
+- `CHANGELOG.md`: "Unreleased (0.8.0)" became "0.8.0 - CI on SQLite, PostgreSQL, and
+  MySQL; PyPI publishing", with an "Upgrading from PyPI" note (PyPI's latest release
+  is 0.6.5, so PyPI users get 0.7.0's breaking changes with 0.8.0) and a "Packaging
+  and development" section.
+- Status lines in `docs/vision.md` and both features' `feature.md`.
+
+Verification:
+
+- `encrypted_model_fields.__version__` is 0.8.0 after `uv sync`.
+- `uv run pytest`: 48 passed.
+- `uv build`: `django_encrypted_model_fields-0.8.0` wheel and sdist; the wheel has the
+  management command and the license, the sdist has `CHANGELOG.md`.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

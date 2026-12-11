@@ -136,9 +136,37 @@ The project uses [uv](https://docs.astral.sh/uv/) and
 
     uv sync                               # create .venv with the dev tools
     uv run pre-commit install             # run the checks on every commit
-    uv run python manage.py test          # run the tests (testapp settings)
+    uv run pytest                         # run the tests with coverage (SQLite)
     uv run pre-commit run --all-files     # lint, format, and other checks
     uv build                              # build the wheel and sdist
 
 Add new files with `git add` before running pre-commit: it only checks
 files that git tracks.
+
+To run the tests against PostgreSQL or MySQL, set `DB_BACKEND` and the
+connection variables (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`,
+`DB_PASSWORD`), and add the driver's dependency group. For example, with a
+local PostgreSQL server:
+
+    DB_BACKEND=postgres DB_PASSWORD=postgres uv run --group postgres pytest
+
+`mysqlclient` (the `mysql` group) is built from source, so it needs the MySQL
+or MariaDB client headers and `pkg-config` installed.
+
+### Releasing
+
+1. Set the version in `pyproject.toml`, update `CHANGELOG.md`, and merge to
+   `main`.
+2. Create a GitHub release whose tag is the version, without a `v` prefix
+   (for example `0.8.0`).
+3. The Publish workflow checks the tag, builds the package, and tests the
+   built wheel. The upload to PyPI waits for a maintainer to approve the
+   `pypi` environment in the workflow run.
+
+One-time setup, before the first release:
+
+- On PyPI, add a trusted publisher to the project: owner `lanshark`,
+  repository `django-encrypted-model-fields`, workflow `publish.yml`,
+  environment `pypi`.
+- On GitHub, create an environment named `pypi` (Settings, Environments) with
+  the maintainers as required reviewers.

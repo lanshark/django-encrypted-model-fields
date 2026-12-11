@@ -8,7 +8,8 @@ protected at rest while models are used like ordinary Django models.
 
 ## Status
 
-Implemented, including the Tier 1 changes for 0.7.0 (steps 5–8, 2026-12-10; see
+Implemented, including the Tier 1 changes for 0.7.0 (steps 5–8, 2026-12-10) and,
+for 0.8.0, the PostgreSQL integer save fix and fixed integer ranges (see
 `docs/vision.md`, Release Path). Requirements marked "(Planned)" describe behavior the
 code does not have yet.
 
@@ -25,9 +26,15 @@ Field types:
 - Every encrypted column is a text column (`get_internal_type()` returns
   `"TextField"`). `max_length` applies to validation only and is not written to
   migrations.
-- Integer fields validate against the integer range for their type. (Planned, after
-  Tier 1) The range is fixed per field type instead of being read from the default
-  database connection, so it is correct in multi-database projects.
+- Saving prepares the plain value with the wrapped field's `get_prep_value` and
+  encrypts its string form. Database-specific adaptation for the wrapped field's
+  column type (for example `adapt_integerfield_value`) is not applied, because the
+  column is text. This works on SQLite, PostgreSQL (psycopg 3), and MySQL.
+- Integer fields validate against the integer range for their type. The range comes
+  from Django's fixed table, `BaseDatabaseOperations.integer_field_ranges`, keyed by
+  the wrapped field's internal type (for example `SmallIntegerField`: -32768 to
+  32767), instead of a database connection. It is the same on every backend and
+  correct in multi-database projects. Validators given to the field are kept.
 
 Keys:
 
@@ -75,6 +82,11 @@ Queries:
 
 - Every field type in `testapp.models.TestModel` round-trips its value, including
   `None`, Unicode text, and integer range limits.
+- Every field type in `testapp.models.TestModel` saves and round-trips on PostgreSQL
+  with psycopg 3 and on MySQL, as well as SQLite.
+- Each encrypted integer field rejects a value one past its type's minimum and
+  maximum in model validation, and accepts the limits themselves, without calling
+  `connection.ops.integer_field_range`, on SQLite, PostgreSQL, and MySQL.
 - The stored database value of every encrypted field starts with the Fernet token
   prefix `gAAAAA`.
 - Keys can be rotated: data written with key A is readable with `[B, A]`, is

@@ -343,6 +343,133 @@ Verification:
 - `uv build`: the wheel contains `__init__.py`, `fields.py`, and the management
   command only.
 
+### 2026-12-10 - Plan 0.8.x: fixed integer ranges
+
+Prompt:
+
+> Continue with the next step. (0.8.x choices: drop tox; PostgreSQL and MySQL on the
+> oldest and newest Python × Django combinations; include fixed integer ranges;
+> publish to PyPI from a GitHub release behind an approval gate. Plan approved step
+> by step on 2026-12-10.)
+
+Intent:
+
+- Schedule the fixed integer ranges for 0.8.0 (step 4 of the 0.8.x plan): integer
+  validators use a fixed table of limits per field type instead of the default
+  database connection.
+
+Affected documents:
+
+- `features/encrypted-fields/feature.md`
+
+Implementation summary:
+
+- Step 0 (documentation only): requirement and acceptance criterion updated.
+
+Verification:
+
+- Documentation only; no code changed.
+
+### 2026-12-10 - Fix saving encrypted integer fields on PostgreSQL
+
+Prompt:
+
+> Commit, fix the bug.
+
+Intent:
+
+- Running the suite on PostgreSQL 17 with psycopg 3 (0.8.x step 2) showed that saving
+  any encrypted integer field raises `KeyError: 'TextField'`. Django's
+  `IntegerField.get_db_prep_value` calls
+  `connection.ops.adapt_integerfield_value(value, self.get_internal_type())`; the
+  PostgreSQL backend maps internal types to psycopg 3 integer wrappers and has no
+  `"TextField"` entry. Other backends return the value unchanged.
+- Encrypted values are stored as text, so column-type adaptation does not apply.
+  `get_db_prep_save` prepares the plain value with the field's own `get_prep_value`
+  and then encrypts its string form. Stored values are unchanged on every backend.
+
+Affected documents:
+
+- `features/encrypted-fields/feature.md`
+- `CHANGELOG.md`
+
+Implementation summary:
+
+- `EncryptedMixin.get_db_prep_save` calls `self.get_prep_value(value)` instead of
+  `super().get_db_prep_save(value, connection)`, with a comment explaining why.
+  `EncryptedDateTimeField` and `EncryptedBooleanField` already override the method
+  and are unchanged.
+- `feature.md`: requirement describing how values are prepared for saving, and an
+  acceptance criterion for PostgreSQL (psycopg 3) and MySQL.
+- `CHANGELOG.md`: "Unreleased (0.8.0)" entry with the fix.
+- No new test: the existing `test_value`, `test_raw_value`, and `test_rotating_keys`
+  fail on PostgreSQL without the fix, and CI (0.8.x step 3) runs them there.
+
+Verification:
+
+- SQLite: 44 passed (Python 3.15 / Django 6.1.4, and lowest-direct Python 3.10 /
+  Django 5.2).
+- PostgreSQL 17, psycopg 3: 44 passed at both version sets (3 failed before the fix).
+- MySQL 8.4 (Python 3.14 container): 44 passed.
+- Stored plaintext compared with the old code path for every non-datetime,
+  non-boolean field on `TestModel`: identical on SQLite and PostgreSQL, except that
+  the integer fields on PostgreSQL raised `KeyError` before and now save.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
+### 2026-12-10 - 0.8.x step 4: fixed integer ranges
+
+Prompt:
+
+> CI passed, start step 4.
+
+Intent:
+
+- Encrypted integer fields build their range validators from
+  `django.db.connection.ops.integer_field_range(...)`, which reads the default
+  database connection: wrong in multi-database projects, and on MySQL the table
+  differs (for example `PositiveSmallIntegerField` allows up to 65535).
+- Use Django's fixed table, `BaseDatabaseOperations.integer_field_ranges`, keyed by
+  the wrapped Django field's internal type. No connection is consulted, and the
+  limits are the same on every backend.
+- Tests first: limits accepted, one past the limits rejected, and no call to
+  `connection.ops.integer_field_range`. Replace `test_integer_field_validators`,
+  which mocks that call.
+
+Affected documents:
+
+- `features/encrypted-fields/feature.md`
+- `docs/architecture.md` (Decided Changes)
+- `CHANGELOG.md`
+
+Implementation summary:
+
+- `testapp/test_integer_ranges.py` (5 tests, written first): limits accepted, one past
+  rejected, no call to `connection.ops.integer_field_range` (validators rebuilt on a
+  cloned field under a patch that fails if called), custom validators kept, and a
+  ModelForm rejecting 32768 for `EncryptedSmallIntegerField`.
+- Removed `test_integer_field_validators` from `testapp/tests.py` (it mocked the
+  connection call the code no longer makes).
+- `EncryptedNumberMixin.validators` reads
+  `BaseDatabaseOperations.integer_field_ranges[super(EncryptedMixin, self).get_internal_type()]`
+  and always adds both a min and a max validator (the table has no `None` limits).
+  Removed the now-unused `import django.db`.
+- Found while writing the tests: the old limits differed by backend. SQLite's
+  `integer_field_range` allows any 64-bit value for every integer type, MySQL uses
+  unsigned limits for positive fields, PostgreSQL the standard table. Validation is
+  now stricter on SQLite and MySQL; recorded under "Changes" in `CHANGELOG.md`.
+- `feature.md` requirement and acceptance criterion; `docs/architecture.md` Decided
+  Changes marked done.
+
+Verification:
+
+- Before the change: the new tests failed on SQLite (12 failures, including out-of-
+  range values accepted) and on MySQL 8.4 (7 failures, including 32768 accepted for
+  `PositiveSmallIntegerField`).
+- After: 48 passed on SQLite (Python 3.15 / Django 6.1.4, and lowest-direct Python
+  3.10 / Django 5.2), PostgreSQL 17, and MySQL 8.4 (Python 3.14 container).
+- `fields.py` coverage 95%; no uncovered lines in `EncryptedNumberMixin`.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

@@ -10,7 +10,7 @@ language: python
 lint_cmd: uv run pre-commit run --all-files
 project_name: django-encrypted-model-fields
 python_line_length: 120
-test_cmd: uv run python manage.py test
+test_cmd: uv run pytest
 typecheck_cmd: ''
 use_ponytail: false
 workflow_mode: supervised

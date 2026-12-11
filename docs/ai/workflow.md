@@ -68,7 +68,7 @@ relying on alongside the change.
 
 Run the checks relevant to the change:
 
-- Tests: `uv run python manage.py test`
+- Tests: `uv run pytest`
 - Lint/format: `uv run pre-commit run --all-files`
 
 Code must not introduce new test failures or lint errors. Do not suppress linter
