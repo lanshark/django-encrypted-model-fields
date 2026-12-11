@@ -453,7 +453,8 @@ Implementation summary:
   - `postgres`: PostgreSQL 14 (Python 3.10 / Django 5.2) and 18 (Python 3.14 /
     Django 6.1) as service containers.
   - `mysql`: MySQL 8.0 (Python 3.10 / Django 5.2) and 8.4 (Python 3.14 / Django 6.1);
-    installs `libmysqlclient-dev` and `pkg-config` to build mysqlclient.
+    installs `libmysqlclient-dev` and `pkg-config` to build mysqlclient (changed in
+    the follow-up below).
   - `actions/checkout` v7.0.1 and `astral-sh/setup-uv` v10.4.2 pinned to commit SHAs;
     checkout does not persist credentials.
 - `.github/dependabot.yml`: weekly, grouped updates for `github-actions` and `uv`.
@@ -471,6 +472,37 @@ Verification:
 - Not yet run on GitHub; the "All CI jobs pass" criterion is checked when the branch
   is pushed.
 - `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
+### 2026-12-10 - 0.8.x step 3 follow-up: MySQL CI jobs
+
+Prompt:
+
+> The 2 mysql tests failed.
+
+Intent:
+
+- Both MySQL jobs in the first CI run on PR #3 (run 48714867918) failed before the
+  tests, in the `apt-get install libmysqlclient-dev pkg-config` step. The other 15
+  jobs passed.
+- Cause: `ubuntu-latest` is the Ubuntu 26.04 image, which already has
+  `libmysqlclient-dev` and `mysql-server` installed. The install upgraded the headers
+  to a newer patch release, which also upgraded `mysql-server`; its postinst script
+  failed on the runner (`dpkg` exit status 1, apt exit code 100).
+
+Affected documents:
+
+- `features/packaging-tooling/history.md` only (no requirement changes).
+
+Implementation summary:
+
+- `.github/workflows/ci.yml`: the MySQL job no longer installs packages. It runs
+  `pkg-config --modversion mysqlclient`, so the job fails clearly if a future runner
+  image drops the headers, then builds mysqlclient as before.
+
+Verification:
+
+- `actionlint`: no problems.
+- Can't reproduce the runner image locally; verified by the next CI run on PR #3.
 
 ## Consolidated Implementation Notes
 
