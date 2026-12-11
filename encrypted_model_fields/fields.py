@@ -1,5 +1,6 @@
 import itertools
 
+import cryptography.fernet
 import django.db
 import django.db.models
 from django.conf import settings
@@ -7,8 +8,6 @@ from django.core import validators
 from django.core.exceptions import ImproperlyConfigured
 from django.utils import timezone
 from django.utils.functional import cached_property
-
-import cryptography.fernet
 
 
 def parse_key(key):
@@ -21,10 +20,10 @@ def parse_key(key):
 
 
 def get_crypter():
-    configured_keys = getattr(settings, 'FIELD_ENCRYPTION_KEY', None)
+    configured_keys = getattr(settings, "FIELD_ENCRYPTION_KEY", None)
 
     if configured_keys is None:
-        raise ImproperlyConfigured('FIELD_ENCRYPTION_KEY must be defined in settings')
+        raise ImproperlyConfigured("FIELD_ENCRYPTION_KEY must be defined in settings")
 
     try:
         # Allow the use of key rotation
@@ -32,12 +31,14 @@ def get_crypter():
             keys = [parse_key(k) for k in configured_keys]
         else:
             # else turn the single key into a list of one
-            keys = [parse_key(configured_keys), ]
+            keys = [
+                parse_key(configured_keys),
+            ]
     except Exception as e:
-        raise ImproperlyConfigured(f'FIELD_ENCRYPTION_KEY defined incorrectly: {str(e)}')
+        raise ImproperlyConfigured(f"FIELD_ENCRYPTION_KEY defined incorrectly: {str(e)}")
 
     if len(keys) == 0:
-        raise ImproperlyConfigured('No keys defined in setting FIELD_ENCRYPTION_KEY')
+        raise ImproperlyConfigured("No keys defined in setting FIELD_ENCRYPTION_KEY")
 
     return cryptography.fernet.MultiFernet(keys)
 
@@ -47,54 +48,54 @@ CRYPTER = get_crypter()
 
 def encrypt_str(s):
     # be sure to encode the string to bytes
-    return CRYPTER.encrypt(s.encode('utf-8'))
+    return CRYPTER.encrypt(s.encode("utf-8"))
 
 
 def decrypt_str(t):
     # be sure to decode the bytes to a string
-    return CRYPTER.decrypt(t.encode('utf-8')).decode('utf-8')
+    return CRYPTER.decrypt(t.encode("utf-8")).decode("utf-8")
 
 
 def calc_encrypted_length(n):
     # calculates the characters necessary to hold an encrypted string of
     # n bytes
-    return len(encrypt_str('a' * n))
+    return len(encrypt_str("a" * n))
 
 
-class EncryptedMixin(object):
+class EncryptedMixin:
     def to_python(self, value):
         if value is None:
             return value
 
         if isinstance(value, (bytes, str)):
             if isinstance(value, bytes):
-                value = value.decode('utf-8')
+                value = value.decode("utf-8")
             try:
                 value = decrypt_str(value)
             except cryptography.fernet.InvalidToken:
                 pass
 
-        return super(EncryptedMixin, self).to_python(value)
+        return super().to_python(value)
 
     def from_db_value(self, value, *args, **kwargs):
         return self.to_python(value)
 
     def get_db_prep_save(self, value, connection):
-        value = super(EncryptedMixin, self).get_db_prep_save(value, connection)
+        value = super().get_db_prep_save(value, connection)
 
         if value is None:
             return value
         # decode the encrypted value to a unicode string, else this breaks in pgsql
-        return (encrypt_str(str(value))).decode('utf-8')
+        return (encrypt_str(str(value))).decode("utf-8")
 
     def get_internal_type(self):
         return "TextField"
 
     def deconstruct(self):
-        name, path, args, kwargs = super(EncryptedMixin, self).deconstruct()
+        name, path, args, kwargs = super().deconstruct()
 
-        if 'max_length' in kwargs:
-            del kwargs['max_length']
+        if "max_length" in kwargs:
+            del kwargs["max_length"]
 
         return name, path, args, kwargs
 
@@ -114,7 +115,7 @@ class EncryptedDateField(EncryptedMixin, django.db.models.DateField):
 class EncryptedDateTimeField(EncryptedMixin, django.db.models.DateTimeField):
     # credit to Oleg Pesok...
     def to_python(self, value):
-        value = super(EncryptedDateTimeField, self).to_python(value)
+        value = super().to_python(value)
 
         if value is not None and settings.USE_TZ and timezone.is_naive(value):
             default_timezone = timezone.get_default_timezone()
@@ -128,16 +129,15 @@ class EncryptedEmailField(EncryptedMixin, django.db.models.EmailField):
 
 
 class EncryptedBooleanField(EncryptedMixin, django.db.models.BooleanField):
-
     def get_db_prep_save(self, value, connection):
         if value is None:
             return value
         if value is True:
-            value = '1'
+            value = "1"
         elif value is False:
-            value = '0'
+            value = "0"
         # decode the encrypted value to a unicode string, else this breaks in pgsql
-        return encrypt_str(str(value)).decode('utf-8')
+        return encrypt_str(str(value)).decode("utf-8")
 
 
 class EncryptedNumberMixin(EncryptedMixin):
@@ -158,9 +158,9 @@ class EncryptedNumberMixin(EncryptedMixin):
 
 
 class EncryptedIntegerField(EncryptedNumberMixin, django.db.models.IntegerField):
-    description = "An IntegerField that is encrypted before " \
-                  "inserting into a database using the python cryptography " \
-                  "library"
+    description = (
+        "An IntegerField that is encrypted before inserting into a database using the python cryptography library"
+    )
     pass
 
 
@@ -172,9 +172,7 @@ class EncryptedSmallIntegerField(EncryptedNumberMixin, django.db.models.SmallInt
     pass
 
 
-class EncryptedPositiveSmallIntegerField(
-        EncryptedNumberMixin, django.db.models.PositiveSmallIntegerField
-):
+class EncryptedPositiveSmallIntegerField(EncryptedNumberMixin, django.db.models.PositiveSmallIntegerField):
     pass
 
 
