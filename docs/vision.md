@@ -36,13 +36,18 @@ The target is a stable 1.0.0 release, reached in stages (decided 2026-12-10):
   raise, datetime offset fix, lookups raise, dead code removed. This is the release
   where silent failures become errors. Released on 2026-12-10 as GitHub tag and
   release `0.7.0` only; it is not published to PyPI (maintainer decision).
-- **0.8.x:** (0.8.0 prepared 2026-12-11) GitHub Actions CI on SQLite, PostgreSQL, and MySQL (tox removed);
+- **0.8.x:** GitHub Actions CI on SQLite, PostgreSQL, and MySQL (tox removed);
   pytest with pytest-django; fixed integer ranges; and a workflow that publishes to
   PyPI when a GitHub release is published, after the maintainer approves the upload
   (PyPI trusted publishing, protected `pypi` environment). See
-  `docs/adr/0003-github-actions-ci-and-trusted-publishing.md`.
+  `docs/adr/0003-github-actions-ci-and-trusted-publishing.md`. 0.8.0 was released on
+  2026-12-11 on GitHub and PyPI.
 - **1.0.0:** the new field types and the key rotation command, plus documentation
-  of the stable public API.
+  of the stable public API. Also repository and release tooling (added 2026-12-11
+  from issues #4–#6): PyPI attestations on published files (#4, ADR 0004), a weekly
+  pre-commit hook autoupdate workflow (#5), and contributor and security documents
+  with issue templates (#6). The tooling items do not change the package and can
+  land before the field work.
 
 ## Product Scope
 

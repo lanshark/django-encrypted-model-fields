@@ -139,6 +139,16 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
 - **Key rotation command.** A management command re-encrypts every encrypted field
   with the newest key via `MultiFernet.rotate()`, in batches.
 - **New field types.** Decimal, Float, JSON, UUID, URL, Time, PositiveBigInteger.
+- **PyPI attestations** (1.0.0, issue #4). The publish workflow uploads with
+  `pypa/gh-action-pypi-publish`, which attaches PEP 740 attestations. See
+  `docs/adr/0004-pypi-attestations-with-pypa-publish-action.md`.
+- **Pre-commit autoupdate** (1.0.0, issue #5). A scheduled workflow runs
+  `pre-commit autoupdate` and opens a pull request with the changes, using a
+  repository-scoped personal access token (`AUTOUPDATE_PAT`) so CI runs on it.
+  Dependabot keeps updating GitHub Actions; the workflow does not touch them.
+- **Contributor documents** (1.0.0, issue #6). `CONTRIBUTING.md`, `SECURITY.md`, and
+  `.github/ISSUE_TEMPLATE/` adapted from `lanshark/django-copier`. `LICENSE` stays MIT
+  with both copyright holders; LANshark's years are extended to 2026.
 - **Supported versions** (packaging metadata done in step 2). Django 5.2 LTS and every
   newer supported release, on Python 3.10+ (each Django release sets its own Python
   minimum).

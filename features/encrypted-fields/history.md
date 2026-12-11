@@ -470,6 +470,39 @@ Verification:
 - `fields.py` coverage 95%; no uncovered lines in `EncryptedNumberMixin`.
 - `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
 
+### 2026-12-11 - README section for upgrading from 0.6.5 or earlier
+
+Prompt:
+
+> Also extract the update instructions from 0.7.0 and put them in README.md, in a
+> section labelled "Updating from 0.6.5 or Earlier".
+
+Intent:
+
+- Turn the 0.7.0 breaking changes in `CHANGELOG.md` into upgrade steps in the README,
+  for users moving from 0.6.5 (the last PyPI release before 0.8.0). Link to the
+  existing README sections rather than repeating them. Documentation only; no
+  behavior changes.
+
+Affected documents:
+
+- `README.md`
+
+Implementation summary:
+
+- `README.md`: new "Updating from 0.6.5 or Earlier" section before "Development",
+  with seven steps taken from the 0.7.0 breaking changes in `CHANGELOG.md` (versions,
+  plaintext columns, keys, lookups, system checks, fixtures, removed internals), a
+  note that no data migration is needed (including for datetimes), and a note on the
+  0.8.0 integer range change, which also affects users upgrading from 0.6.5. It links
+  to the existing README sections instead of repeating them, and to the CHANGELOG by
+  absolute URL so the link also works on PyPI.
+
+Verification:
+
+- The three in-page links match existing README headings.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.
