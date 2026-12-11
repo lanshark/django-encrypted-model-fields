@@ -1,53 +1,81 @@
-[tool.poetry]
+[project]
 name = "django-encrypted-model-fields"
-version = "0.6.5"
+version = "0.7.0"
 description = "A set of fields that wrap standard Django fields with encryption provided by the python cryptography library."
-authors = ["Scott Sharkey <ssharkey@lanshark.com>"]
-license = "MIT"
-packages = [{ include = "encrypted_model_fields" }]
 readme = "README.md"
-repository = "https://github.com/lanshark/django-encrypted-model-fields"
-homepage = "https://github.com/lanshark/django-encrypted-model-fields"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Scott Sharkey", email = "ssharkey@lanshark.com" }]
 keywords = ["encryption", "django", "fields"]
-classifiers = [
-  "Development Status :: 5 - Production/Stable",
-  "Intended Audience :: Developers",
-  "License :: OSI Approved :: MIT License",
-  "Environment :: Web Environment",
-  "Operating System :: OS Independent",
-  "Operating System :: POSIX",
-  "Operating System :: Unix",
-  "Topic :: Internet :: WWW/HTTP",
-  "Topic :: Security",
-  "Topic :: System :: Systems Administration :: Authentication/Directory",
-  "Programming Language :: Python",
-  "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.6",
-  "Programming Language :: Python :: 3.7",
-  "Programming Language :: Python :: 3.8",
-  "Programming Language :: Python :: 3.9",
-  "Programming Language :: Python :: 3.10",
-  "Framework :: Django",
-  "Framework :: Django :: 2.2",
-  "Framework :: Django :: 3.0",
-  "Framework :: Django :: 3.1",
-  "Framework :: Django :: 3.2",
-  "Framework :: Django :: 4.0",
+requires-python = ">=3.10"
+dependencies = [
+    "Django>=5.2,<7",
+    "cryptography>=42",
 ]
-include = ["LICENSE", "CHANGELOG.md"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Environment :: Web Environment",
+    "Operating System :: OS Independent",
+    "Topic :: Internet :: WWW/HTTP",
+    "Topic :: Security",
+    "Topic :: System :: Systems Administration :: Authentication/Directory",
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Framework :: Django",
+    "Framework :: Django :: 5.2",
+    "Framework :: Django :: 6.0",
+    "Framework :: Django :: 6.1",
+]
 
-[tool.poetry.dependencies]
-python = "^3.6"
-cryptography = ">=3.4"
-Django = ">=2.2"
+[project.urls]
+Homepage = "https://github.com/lanshark/django-encrypted-model-fields"
+Repository = "https://github.com/lanshark/django-encrypted-model-fields"
+Changelog = "https://github.com/lanshark/django-encrypted-model-fields/blob/main/CHANGELOG.md"
 
-[tool.poetry.dev-dependencies]
-django-coverage = "^1.2.4"
-mock = "^4.0.3"
-tox = "^3.24.5"
-flake8 = "^4.0.1"
-pycodestyle = "^2.8.0"
+[dependency-groups]
+dev = [
+    "pre-commit>=4",
+    "ruff>=0.17",
+]
 
 [build-system]
-requires = ["poetry-core>=1.0.0"]
-build-backend = "poetry.core.masonry.api"
+requires = ["uv_build>=0.13.6,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "encrypted_model_fields"
+module-root = ""
+source-include = ["CHANGELOG.md"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = ["*/migrations/*"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "UP",  # pyupgrade
+    "DJ",  # flake8-django
+    "B",   # flake8-bugbear
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Throwaway models defined inside tests do not need __str__.
+"testapp/test_*.py" = ["DJ008"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["encrypted_model_fields", "testapp"]
+
+[tool.ruff.format]
+quote-style = "double"

@@ -1,14 +1,16 @@
+import base64
 import itertools
 
+import cryptography.fernet
 import django.db
 import django.db.models
 from django.conf import settings
-from django.core import validators
-from django.core.exceptions import ImproperlyConfigured
+from django.core import checks, validators
+from django.core.exceptions import FieldError, ImproperlyConfigured
+from django.core.signals import setting_changed
+from django.dispatch import receiver
 from django.utils import timezone
 from django.utils.functional import cached_property
-
-import cryptography.fernet
 
 
 def parse_key(key):
@@ -21,10 +23,10 @@ def parse_key(key):
 
 
 def get_crypter():
-    configured_keys = getattr(settings, 'FIELD_ENCRYPTION_KEY', None)
+    configured_keys = getattr(settings, "FIELD_ENCRYPTION_KEY", None)
 
     if configured_keys is None:
-        raise ImproperlyConfigured('FIELD_ENCRYPTION_KEY must be defined in settings')
+        raise ImproperlyConfigured("FIELD_ENCRYPTION_KEY must be defined in settings")
 
     try:
         # Allow the use of key rotation
@@ -32,69 +34,174 @@ def get_crypter():
             keys = [parse_key(k) for k in configured_keys]
         else:
             # else turn the single key into a list of one
-            keys = [parse_key(configured_keys), ]
+            keys = [
+                parse_key(configured_keys),
+            ]
     except Exception as e:
-        raise ImproperlyConfigured(f'FIELD_ENCRYPTION_KEY defined incorrectly: {str(e)}')
+        raise ImproperlyConfigured(f"FIELD_ENCRYPTION_KEY defined incorrectly: {e}") from e
 
     if len(keys) == 0:
-        raise ImproperlyConfigured('No keys defined in setting FIELD_ENCRYPTION_KEY')
+        raise ImproperlyConfigured("No keys defined in setting FIELD_ENCRYPTION_KEY")
 
     return cryptography.fernet.MultiFernet(keys)
 
 
-CRYPTER = get_crypter()
+_crypter: cryptography.fernet.MultiFernet | None = None
+
+
+def _get_cached_crypter() -> cryptography.fernet.MultiFernet:
+    """Return the crypter for the current settings, building it on first use."""
+    global _crypter
+    if _crypter is None:
+        _crypter = get_crypter()
+    return _crypter
+
+
+@receiver(setting_changed)
+def _reset_crypter(*, setting: str, **kwargs) -> None:
+    """Drop the cached crypter when FIELD_ENCRYPTION_KEY changes (e.g. override_settings)."""
+    global _crypter
+    if setting == "FIELD_ENCRYPTION_KEY":
+        _crypter = None
+
+
+def __getattr__(name: str):
+    # Keep the module-level CRYPTER attribute readable without building it at import time.
+    if name == "CRYPTER":
+        return _get_cached_crypter()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def encrypt_str(s):
     # be sure to encode the string to bytes
-    return CRYPTER.encrypt(s.encode('utf-8'))
+    return _get_cached_crypter().encrypt(s.encode("utf-8"))
 
 
 def decrypt_str(t):
     # be sure to decode the bytes to a string
-    return CRYPTER.decrypt(t.encode('utf-8')).decode('utf-8')
+    return _get_cached_crypter().decrypt(t.encode("utf-8")).decode("utf-8")
 
 
-def calc_encrypted_length(n):
-    # calculates the characters necessary to hold an encrypted string of
-    # n bytes
-    return len(encrypt_str('a' * n))
+class DecryptionError(Exception):
+    """A stored value could not be decrypted with any configured key.
+
+    Raised when a value is loaded from the database. The stored value is not included
+    in the message.
+    """
 
 
-class EncryptedMixin(object):
-    def to_python(self, value):
+# A Fernet token is base64 of: version byte 0x80, 8-byte timestamp, 16-byte IV,
+# ciphertext in 16-byte blocks (at least one), and a 32-byte HMAC.
+_FERNET_VERSION = 0x80
+_FERNET_OVERHEAD = 1 + 8 + 16 + 32
+_FERNET_BLOCK = 16
+
+
+def _looks_like_fernet_token(value: str) -> bool:
+    """Return True if value has the structure of a Fernet token (it may still be undecryptable)."""
+    try:
+        data = base64.urlsafe_b64decode(value.encode("ascii"))
+    except (ValueError, UnicodeEncodeError):
+        return False
+    ciphertext_length = len(data) - _FERNET_OVERHEAD
+    return (
+        bool(data)
+        and data[0] == _FERNET_VERSION
+        and ciphertext_length >= _FERNET_BLOCK
+        and ciphertext_length % _FERNET_BLOCK == 0
+    )
+
+
+def _allow_plaintext() -> bool:
+    return bool(getattr(settings, "FIELD_ENCRYPTION_ALLOW_PLAINTEXT", False))
+
+
+# Lookups that work on encrypted columns: NULL is stored as NULL, not encrypted.
+_ALLOWED_LOOKUPS = frozenset({"isnull"})
+
+
+class EncryptedMixin:
+    def get_lookup(self, lookup_name):
+        if lookup_name not in _ALLOWED_LOOKUPS:
+            raise FieldError(
+                f"{self} is encrypted and cannot be queried with '{lookup_name}'. Encrypted values are "
+                "randomized, so only the 'isnull' lookup is supported."
+            )
+        return super().get_lookup(lookup_name)
+
+    def get_transform(self, lookup_name):
+        raise FieldError(f"{self} is encrypted and does not support the '{lookup_name}' transform.")
+
+    def check(self, **kwargs):
+        return [*super().check(**kwargs), *self._check_encrypted_options()]
+
+    def _check_encrypted_options(self) -> list[checks.CheckMessage]:
+        hint = "Encrypted values are randomized, so the database cannot compare or index them."
+        warnings = []
+        if self.primary_key:
+            warnings.append(
+                checks.Warning(
+                    "Encrypted fields should not be primary keys.",
+                    hint=hint,
+                    obj=self,
+                    id="encrypted_model_fields.W003",
+                )
+            )
+        elif self._unique:
+            warnings.append(
+                checks.Warning(
+                    "unique=True has no effect on an encrypted field, and uniqueness validation will fail.",
+                    hint=hint,
+                    obj=self,
+                    id="encrypted_model_fields.W001",
+                )
+            )
+        if self.db_index:
+            warnings.append(
+                checks.Warning(
+                    "db_index=True has no useful effect on an encrypted field.",
+                    hint=hint,
+                    obj=self,
+                    id="encrypted_model_fields.W002",
+                )
+            )
+        return warnings
+
+    def from_db_value(self, value, expression, connection):
         if value is None:
             return value
+        if isinstance(value, bytes):
+            value = value.decode("utf-8")
+        try:
+            value = decrypt_str(value)
+        except cryptography.fernet.InvalidToken as e:
+            # Never pass a token through: re-saving it would encrypt ciphertext.
+            if not _allow_plaintext() or _looks_like_fernet_token(value):
+                raise DecryptionError(
+                    f"Could not decrypt {self.model._meta.label}.{self.name} with the configured FIELD_ENCRYPTION_KEY."
+                ) from e
+        return self._from_db_plaintext(value, connection)
 
-        if isinstance(value, (bytes, str)):
-            if isinstance(value, bytes):
-                value = value.decode('utf-8')
-            try:
-                value = decrypt_str(value)
-            except cryptography.fernet.InvalidToken:
-                pass
-
-        return super(EncryptedMixin, self).to_python(value)
-
-    def from_db_value(self, value, *args, **kwargs):
+    def _from_db_plaintext(self, value, connection):
+        """Convert a decrypted database value to its Python type."""
         return self.to_python(value)
 
     def get_db_prep_save(self, value, connection):
-        value = super(EncryptedMixin, self).get_db_prep_save(value, connection)
+        value = super().get_db_prep_save(value, connection)
 
         if value is None:
             return value
         # decode the encrypted value to a unicode string, else this breaks in pgsql
-        return (encrypt_str(str(value))).decode('utf-8')
+        return (encrypt_str(str(value))).decode("utf-8")
 
     def get_internal_type(self):
         return "TextField"
 
     def deconstruct(self):
-        name, path, args, kwargs = super(EncryptedMixin, self).deconstruct()
+        name, path, args, kwargs = super().deconstruct()
 
-        if 'max_length' in kwargs:
-            del kwargs['max_length']
+        if "max_length" in kwargs:
+            del kwargs["max_length"]
 
         return name, path, args, kwargs
 
@@ -112,9 +219,25 @@ class EncryptedDateField(EncryptedMixin, django.db.models.DateField):
 
 
 class EncryptedDateTimeField(EncryptedMixin, django.db.models.DateTimeField):
+    def get_db_prep_save(self, value, connection):
+        # Store ISO 8601 with the offset on every backend, instead of the backend's
+        # adapted value (SQLite and MySQL drop the offset). See ADR 0002.
+        value = self.get_prep_value(value)
+        if value is None:
+            return value
+        return encrypt_str(value.isoformat()).decode("utf-8")
+
+    def _from_db_plaintext(self, value, connection):
+        # Rows written before 0.7.0 on SQLite and MySQL have no offset and are in the
+        # connection's time zone, which is how Django itself reads these backends.
+        value = super().to_python(value)
+        if value is not None and settings.USE_TZ and timezone.is_naive(value):
+            value = timezone.make_aware(value, connection.timezone)
+        return value
+
     # credit to Oleg Pesok...
     def to_python(self, value):
-        value = super(EncryptedDateTimeField, self).to_python(value)
+        value = super().to_python(value)
 
         if value is not None and settings.USE_TZ and timezone.is_naive(value):
             default_timezone = timezone.get_default_timezone()
@@ -128,21 +251,18 @@ class EncryptedEmailField(EncryptedMixin, django.db.models.EmailField):
 
 
 class EncryptedBooleanField(EncryptedMixin, django.db.models.BooleanField):
-
     def get_db_prep_save(self, value, connection):
         if value is None:
             return value
         if value is True:
-            value = '1'
+            value = "1"
         elif value is False:
-            value = '0'
+            value = "0"
         # decode the encrypted value to a unicode string, else this breaks in pgsql
-        return encrypt_str(str(value)).decode('utf-8')
+        return encrypt_str(str(value)).decode("utf-8")
 
 
 class EncryptedNumberMixin(EncryptedMixin):
-    max_length = 20
-
     @cached_property
     def validators(self):
         # These validators can't be added at field initialization time since
@@ -158,9 +278,9 @@ class EncryptedNumberMixin(EncryptedMixin):
 
 
 class EncryptedIntegerField(EncryptedNumberMixin, django.db.models.IntegerField):
-    description = "An IntegerField that is encrypted before " \
-                  "inserting into a database using the python cryptography " \
-                  "library"
+    description = (
+        "An IntegerField that is encrypted before inserting into a database using the python cryptography library"
+    )
     pass
 
 
@@ -172,9 +292,7 @@ class EncryptedSmallIntegerField(EncryptedNumberMixin, django.db.models.SmallInt
     pass
 
 
-class EncryptedPositiveSmallIntegerField(
-        EncryptedNumberMixin, django.db.models.PositiveSmallIntegerField
-):
+class EncryptedPositiveSmallIntegerField(EncryptedNumberMixin, django.db.models.PositiveSmallIntegerField):
     pass
 
 

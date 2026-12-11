@@ -1,0 +1,265 @@
+# Feature History: Packaging and Tooling
+
+This append-only record preserves prompts, implementation summaries, and verification
+results. Current normative behavior remains in `feature.md`.
+
+## Prompt and Implementation History
+
+### 2026-12-10 - Plan: uv, pre-commit, and release publishing
+
+Prompt:
+
+> Start work on the Tier 1 fixes now. Add pre-commit checks to this task list, and
+> also convert from Poetry to uv. The target is a 1.0.0 version eventually.
+> Eventually, also add a publish-to-PyPI workflow for new releases.
+> (Plan approved step by step on 2026-12-10.)
+
+Intent:
+
+- Replace Poetry with uv and `uv_build`, single-source the version, and update
+  supported Python and Django versions (0.7.0).
+- Add pre-commit with ruff and apply formatting in one mechanical commit (0.7.0).
+- Add a publish-to-PyPI workflow with trusted publishing (0.8.x).
+
+Affected documents:
+
+- `features/packaging-tooling/feature.md`
+- `features/packaging-tooling/SKILL.md`
+- `docs/adr/0001-use-uv-and-uv-build.md`
+- `docs/adr/0002-use-ruff-and-pre-commit.md`
+- `docs/vision.md` (Release Path), `docs/architecture.md` (Decided Changes)
+
+Implementation summary:
+
+- Step 0 (documentation only): created this feature folder, wrote requirements and
+  acceptance criteria, and recorded the project-wide ADRs. Code steps 2–4 follow,
+  each as its own commit after maintainer review.
+
+Verification:
+
+- Documentation only; no code changed.
+
+### 2026-12-10 - Step 2: convert from Poetry to uv
+
+Prompt:
+
+> Commit, start step 2.
+
+Intent:
+
+- Rewrite `pyproject.toml` with `[project]` metadata and the `uv_build` backend;
+  update dependency bounds and classifiers; move development tools to
+  `[dependency-groups]`.
+- Replace `poetry.lock` with `uv.lock`; read `__version__` from installed metadata.
+- Remove `mock` and `django-coverage`; keep the package's own tests out of the
+  wheel by moving them into the test app.
+- Narrow the acceptance criterion "No file in the repository references Poetry" to
+  build and configuration files: the CHANGELOG and ADRs legitimately mention Poetry
+  as history.
+
+Affected documents:
+
+- `features/packaging-tooling/feature.md`
+- `features/packaging-tooling/history.md`
+- `docs/architecture.md` (Repository Layout, Conventions, Decided Changes)
+
+Implementation summary:
+
+- `pyproject.toml`: `[project]` metadata with PEP 639 `license = "MIT"` and
+  `license-files`; `requires-python = ">=3.10"`; `Django>=5.2,<7`,
+  `cryptography>=42`; classifiers for Python 3.10–3.14 and Django 5.2, 6.0, 6.1.
+  Dropped the License classifier (replaced by the license expression) and the
+  redundant POSIX/Unix classifiers. `[project.urls]` adds a Changelog link.
+  `[dependency-groups].dev` holds `flake8` until ruff replaces it in step 3.
+  Build backend `uv_build>=0.13.6,<0.14` with a flat layout (`module-root = ""`) and
+  `CHANGELOG.md` included in the sdist.
+- `poetry.lock` removed; `uv.lock` added. `.venv` added to `.gitignore`.
+- `encrypted_model_fields/__init__.py` reads `__version__` with
+  `importlib.metadata`, falling back to `"0.0.0"` when the package is not installed.
+- `testapp/tests.py` uses `unittest.mock`; `django_coverage` removed from
+  `testapp/settings.py`.
+- `encrypted_model_fields/tests.py` moved to `testapp/test_key_settings.py`
+  (absolute import), so it is no longer shipped.
+
+Verification:
+
+- `uv sync` + `uv run python manage.py test`: 13 tests pass on CPython 3.15.1 (the
+  interpreter uv selected) with Django 6.1.4.
+- `uv run --isolated --python 3.10 --resolution lowest-direct python manage.py test`:
+  13 tests pass on Python 3.10.22 with Django 5.2 and cryptography 42.0.0, the lowest
+  versions the bounds allow.
+- `__version__` prints `0.6.5` from installed metadata.
+- `uv build`: wheel contains only the `encrypted_model_fields` package and
+  `LICENSE`; sdist adds `README.md`, `CHANGELOG.md`, and `pyproject.toml.orig`
+  (uv_build keeps the original next to its normalized `pyproject.toml`). Metadata
+  shows `License-Expression: MIT`, the dependency bounds, and the project URLs.
+- `makemigrations --check`: no changes. flake8: only the existing F401 in
+  `testapp/admin.py`.
+- No build or configuration file references Poetry.
+
+### 2026-12-10 - Step 3: add pre-commit and ruff configuration
+
+Prompt:
+
+> Commit, start step 3.
+
+Intent:
+
+- Add ruff configuration and the `.pre-commit-config.yaml` described in
+  `feature.md`, without reformatting any existing file (that is step 4).
+- Replace `flake8` with `ruff` and `pre-commit` in the dev dependency group.
+- Remove `.flake8` and the `[pycodestyle]` section of `tox.ini`.
+
+Affected documents:
+
+- `features/packaging-tooling/history.md`
+
+Implementation summary:
+
+- `pyproject.toml`: dev group is now `pre-commit>=4` and `ruff>=0.17` (flake8
+  removed). Added `[tool.ruff]` (line length 120, target py310, migrations excluded
+  as flake8 did), `[tool.ruff.lint]` selecting E, W, F, I, UP, DJ, B, isort
+  first-party packages, and double-quote formatting. `uv.lock` updated.
+- `.pre-commit-config.yaml`: pre-commit-hooks v6.0.0 (trailing-whitespace,
+  end-of-file-fixer, check-yaml, check-toml, check-merge-conflict,
+  check-added-large-files), ruff-pre-commit v0.17.7 (`ruff-check --fix`,
+  `ruff-format`), uv-pre-commit 0.13.14 (`uv-lock`), and a local
+  `makemigrations --check --dry-run` hook that runs when models or migrations
+  change. Revisions pinned with `pre-commit autoupdate`.
+- Removed `.flake8` and the `[pycodestyle]` section of `tox.ini`.
+- The git hook is not installed yet (`pre-commit install`), so commits before the
+  step 4 formatting pass are not blocked.
+
+Verification:
+
+- Non-modifying hooks pass on all files: check-yaml, check-toml,
+  check-merge-conflict, check-added-large-files, uv-lock, makemigrations-check.
+- Preview for step 4: `ruff format` would reformat 7 Python files; `ruff check`
+  reports 19 findings, 14 auto-fixable (UP008, UP025, I001, F401, UP004) and 5 that
+  need hand fixes: B904 in `fields.py` (`raise ... from`), DJ008 on
+  `testapp.models.TestModel` (no `__str__`), and B018 ×2 and B017 in
+  `testapp/tests.py` (`test_integer_field_validators`). No trailing whitespace or
+  missing final newlines in tracked files.
+- ruff 0.17 also formats Python code blocks in Markdown files; none currently need
+  changes.
+
+### 2026-12-10 - Step 4: apply formatting and lint fixes
+
+Prompt:
+
+> Commit, start step 4.
+
+Intent:
+
+- Apply `pre-commit run --all-files` (ruff format, ruff autofixes, file checks) as
+  one mechanical commit, listed in `.git-blame-ignore-revs`.
+- Fix the five findings ruff cannot fix automatically in a separate, reviewable
+  commit.
+- Then update the workflow's validation commands with `copier update`.
+
+Affected documents:
+
+- `features/packaging-tooling/history.md`
+- `docs/ai/workflow.md` (Validation, via `copier update`)
+
+Implementation summary:
+
+- Mechanical commit (`pre-commit run --all-files`): ruff formatted 8 Python files
+  (double quotes, wrapping, blank lines) and applied 14 autofixes (import sorting,
+  `super()` without arguments, `u""` prefixes and `object` base removed, unused
+  `django.contrib.admin` import removed from `testapp/admin.py`);
+  end-of-file-fixer removed a trailing blank line from `LICENSE`.
+- Hand-fix commit:
+  - `fields.py`: `get_crypter` chains the original error
+    (`raise ImproperlyConfigured(...) from e`, B904).
+  - `testapp/models.py`: `TestModel.__str__` (DJ008).
+  - `testapp/tests.py` (`test_integer_field_validators`): the "safe to call"
+    access now asserts the result is a list, and the failing access expects
+    `KeyError` (the error the mocked range lookup raises) instead of any
+    `Exception` (B018 ×2, B017).
+- Mechanical commit `d01f76e` is listed in `.git-blame-ignore-revs`.
+- `copier update --vcs-ref=:current:` (template kept at 2026.12.10.1) changed only
+  `test_cmd` and `lint_cmd` in `.copier-answers.agents.yml` and the Validation
+  section of `docs/ai/workflow.md`. `docs/architecture.md` Lint convention and
+  layout updated to match.
+
+Verification:
+
+- After the mechanical changes alone: 13 tests pass.
+- After the hand fixes: 13 tests pass on Python 3.15 / Django 6.1.4 and on
+  Python 3.10 / Django 5.2 / cryptography 42.0.0 (lowest-direct); every
+  pre-commit hook passes on all files.
+
+### 2026-12-10 - Step 9: remove dead code, correct the README
+
+Prompt:
+
+> Commit, start step 9.
+
+Intent:
+
+- Remove `calc_encrypted_length`, `EncryptedNumberMixin.max_length`, the empty
+  `encrypted_model_fields/settings.py`, the root `wsgi.py` (and the
+  `WSGI_APPLICATION` setting that pointed at a module that does not exist), and
+  `.travis.yml`.
+- README: correct the `max_length` claim, remove the dead Travis badge, fix the
+  install snippet, and replace the Development section (pyenv, a missing
+  `requirements/dev.txt`, end-of-life Pythons) with the uv and pre-commit workflow.
+
+Affected documents:
+
+- `README.md`
+- `docs/architecture.md` (Repository Layout, Conventions, Decided Changes)
+- `features/packaging-tooling/feature.md` (CI: `.travis.yml` removed ahead of 0.8.x)
+
+Implementation summary:
+
+- `.travis.yml` removed (travis-ci.org no longer runs builds); CI comes with the
+  0.8.x GitHub Actions work. Full details of this step are in
+  `features/encrypted-fields/history.md`.
+
+Verification:
+
+- See `features/encrypted-fields/history.md` (step 9).
+
+### 2026-12-10 - Prepare the 0.7.0 release
+
+Prompt:
+
+> Commit, prep 0.7.0.
+
+Intent:
+
+- Set the version to 0.7.0 in `pyproject.toml` (the only place it is declared) and
+  refresh `uv.lock`.
+- Write the 0.7.0 CHANGELOG entry from the behavior notes recorded in steps 1–9,
+  with breaking changes first.
+- Do not tag, release, or publish; those need separate approval.
+
+Affected documents:
+
+- `CHANGELOG.md`
+- `features/packaging-tooling/history.md`
+
+Implementation summary:
+
+- `pyproject.toml`: `version = "0.7.0"`; `uv.lock` updated (project v0.6.5 -> v0.7.0).
+- `CHANGELOG.md`: 0.7.0 entry grouped as breaking changes, fixes, new, and packaging
+  and development, compiled from the behavior notes in steps 1–9 of both features.
+
+Verification:
+
+- `encrypted_model_fields.__version__` reports `0.7.0`.
+- `uv build` produces `django_encrypted_model_fields-0.7.0` wheel and sdist with
+  `Version: 0.7.0`.
+- `uv run pre-commit run --all-files` and the 44 tests pass.
+- Not done (needs separate approval): merging, tagging, GitHub release, PyPI
+  upload.
+
+## Consolidated Implementation Notes
+
+- Note important implementation details here after code is generated.
+
+## Consolidated Verification Notes
+
+- Record commands, checks, or manual verification here.

@@ -1,0 +1,6 @@
+# Commits that `git blame` should skip: large mechanical reformatting only.
+# GitHub reads this file automatically. Locally, run once per clone:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Apply ruff formatting and autofixes (step 4)
+d01f76e39642c57f679920e0ab50076485e377d9

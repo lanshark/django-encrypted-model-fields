@@ -1,7 +1,5 @@
 # Django Encrypted Model Fields
 
-[![image](https://travis-ci.org/lanshark/django-encrypted-model-fields.png)](https://travis-ci.org/lanshark/django-encrypted-model-fields)
-
 ## About
 
 This is a fork of
@@ -32,20 +30,15 @@ a new encryption key to set as `settings.FIELD_ENCRYPTION_KEY`:
 Running this command will print an encryption key to the terminal, which
 can be configured in your environment or settings file.
 
-*NOTE: This command will ONLY work in a CLEAN, NEW django project that
-does NOT import encrypted_model_fields in any of it's apps.* IF you are
-already importing encrypted_model_fields, try running this in a python
-shell instead:
-
-    import os
-    import base64
-
-    new_key = base64.urlsafe_b64encode(os.urandom(32))
-    print(new_key)
+The command works in any project, including one whose models already use
+encrypted fields: the key is read from settings the first time a value is
+encrypted or decrypted, not when `encrypted_model_fields` is imported.
 
 ## Getting Started
 
-> $ pip install django-encrypted-model-fields
+Requires Python 3.10+ and Django 5.2 or later.
+
+    pip install django-encrypted-model-fields
 
 Add "encrypted_model_fields" to your INSTALLED_APPS setting like this:
 
@@ -70,33 +63,82 @@ the `encrypted_model_fields` module:
     class EncryptedFieldModel(models.Model):
         encrypted_char_field = EncryptedCharField(max_length=100)
 
-For fields that require `max_length` to be specified, the `Encrypted`
-variants of those fields will automatically increase the size of the
-database field to hold the encrypted form of the content. For example, a
-3 character CharField will automatically specify a database field size
-of 100 characters when `EncryptedCharField(max_length=3)` is specified.
+Every encrypted field is stored in a text column, whatever its Python
+type, because the encrypted form is much longer than the value. On fields
+that take `max_length`, such as `EncryptedCharField(max_length=3)`, it
+limits the value in model and form validation only. It doesn't size the
+database column, and changing it doesn't create a migration.
 
-Due to the nature of the encrypted data, filtering by values contained
-in encrypted fields won't work properly. Sorting is also not supported.
+Available fields: `EncryptedCharField`, `EncryptedTextField`,
+`EncryptedEmailField`, `EncryptedDateField`, `EncryptedDateTimeField`,
+`EncryptedBooleanField`, `EncryptedIntegerField`,
+`EncryptedPositiveIntegerField`, `EncryptedSmallIntegerField`,
+`EncryptedPositiveSmallIntegerField`, and `EncryptedBigIntegerField`.
 
-## Development Environment
+### Rotating keys
 
-Added Tox for testing with different versions of Django and Python. To get started:
-pip install -r requirements/dev.txt
+`FIELD_ENCRYPTION_KEY` can also be a list of keys. The first key encrypts
+new values, and every key can decrypt:
 
-using `pyenv` add the requisite python interpreters::
-pyenv install 3.6.15
+    FIELD_ENCRYPTION_KEY = [NEW_KEY, OLD_KEY]
 
-pyenv install 3.7.12
+Records are re-encrypted with the first key when they are saved. Remove
+the old key only after every record has been saved again; otherwise
+loading the remaining records raises `DecryptionError`.
 
-pyenv install 3.8.12
+## Querying Encrypted Fields
 
-pyenv install 3.9.10
+Encrypting the same value twice gives different results, so the database
+can't compare encrypted values. Only the `isnull` lookup is supported:
 
-pyenv install 3.10.2
+    EncryptedFieldModel.objects.filter(encrypted_char_field__isnull=True)
 
-Add the requisite versions to the local version::
-pyenv local 3.6.15 3.7.12 3.8.12 3.9.10 3.10.2
+Any other lookup or transform on an encrypted field (`filter(field="x")`,
+`__icontains`, `__in`, `__year`, `exclude(field="x")`, and so on) raises
+`django.core.exceptions.FieldError`. This includes `filter(field=None)`;
+use `field__isnull=True` instead. Don't list encrypted fields in admin
+`search_fields`, `list_filter`, or `date_hierarchy`.
 
-Run `tox`::
-tox
+Ordering by an encrypted field is not supported either. It doesn't raise
+an error, but the order is meaningless.
+
+`manage.py check` warns when an encrypted field sets `unique=True`
+(`encrypted_model_fields.W001`), `db_index=True` (`W002`), or
+`primary_key=True` (`W003`), since none of these can work on encrypted
+values.
+
+## Decryption Errors
+
+When a stored value can't be decrypted with any key in
+`FIELD_ENCRYPTION_KEY`, loading the record raises
+`encrypted_model_fields.fields.DecryptionError`. The message names the
+model and field, but never includes the stored value. This usually means
+a key was removed from `FIELD_ENCRYPTION_KEY` too early during rotation,
+or the wrong key is configured.
+
+### Migrating existing plaintext columns
+
+If you switch an existing column that holds unencrypted data to an
+encrypted field, set:
+
+    FIELD_ENCRYPTION_ALLOW_PLAINTEXT = True
+
+With this setting, stored values that are not encrypted are returned as
+they are, and are encrypted the next time each record is saved. Load and
+save every record, then remove the setting. Values that *are* encrypted
+but can't be decrypted still raise `DecryptionError`, so a wrong key
+can't cause data to be encrypted twice.
+
+## Development
+
+The project uses [uv](https://docs.astral.sh/uv/) and
+[pre-commit](https://pre-commit.com/):
+
+    uv sync                               # create .venv with the dev tools
+    uv run pre-commit install             # run the checks on every commit
+    uv run python manage.py test          # run the tests (testapp settings)
+    uv run pre-commit run --all-files     # lint, format, and other checks
+    uv build                              # build the wheel and sdist
+
+Add new files with `git add` before running pre-commit: it only checks
+files that git tracks.

@@ -1,0 +1,33 @@
+# Install once per clone:  uv run pre-commit install
+# Run on everything:        uv run pre-commit run --all-files
+repos:
+    - repo: https://github.com/pre-commit/pre-commit-hooks
+      rev: v6.0.0
+      hooks:
+          - id: trailing-whitespace
+          - id: end-of-file-fixer
+          - id: check-yaml
+          - id: check-toml
+          - id: check-merge-conflict
+          - id: check-added-large-files
+
+    - repo: https://github.com/astral-sh/ruff-pre-commit
+      rev: v0.17.7
+      hooks:
+          - id: ruff-check
+            args: ["--fix"]
+          - id: ruff-format
+
+    - repo: https://github.com/astral-sh/uv-pre-commit
+      rev: 0.13.14
+      hooks:
+          - id: uv-lock
+
+    - repo: local
+      hooks:
+          - id: makemigrations-check
+            name: makemigrations --check
+            entry: uv run python manage.py makemigrations --check --dry-run
+            language: system
+            pass_filenames: false
+            files: (models\.py|/migrations/.*\.py)$

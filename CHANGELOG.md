@@ -1,5 +1,51 @@
 # django-encrypted-model-field Changelog
 
+- 0.7.0 - Correctness fixes, fail-loud behavior, modern packaging
+  - Breaking changes:
+    - Require Python 3.10+ and Django 5.2+ (`Django>=5.2,<7`) and
+      cryptography 42+. Drop support for older Python and Django versions.
+    - A stored value that can't be decrypted now raises
+      `encrypted_model_fields.fields.DecryptionError` instead of returning
+      the ciphertext as the value. The message names the field, never the
+      value.
+    - Columns that still hold unencrypted data need the new
+      `FIELD_ENCRYPTION_ALLOW_PLAINTEXT = True` setting while they are
+      migrated (see the README).
+    - Lookups other than `isnull` on encrypted fields (`filter`, `exclude`,
+      `__icontains`, `__in`, transforms such as `__year`, admin
+      `search_fields`) now raise `FieldError` instead of silently matching
+      nothing. Replace `filter(field=None)` with `field__isnull=True`.
+    - Values are decrypted only when loaded from the database; `to_python`
+      no longer decrypts. Fixtures that contain ciphertext no longer load
+      (`dumpdata` writes plaintext, so normal fixtures are unaffected).
+    - Assigning `encrypted_model_fields.fields.CRYPTER` no longer changes
+      the key; use `FIELD_ENCRYPTION_KEY` (or `override_settings` in tests).
+    - Remove `calc_encrypted_length()` and the empty
+      `encrypted_model_fields.settings` module.
+  - Fixes:
+    - `EncryptedDateTimeField` no longer shifts values by the UTC offset on
+      SQLite and MySQL when `TIME_ZONE` is not UTC. Datetimes are now stored
+      as ISO 8601 with their offset; existing rows read correctly without a
+      data migration.
+    - Saving a record after a failed decryption can no longer encrypt the
+      ciphertext a second time.
+    - The key is read on first use instead of at import:
+      `generate_encryption_key` works in projects that already use the
+      fields, and `override_settings(FIELD_ENCRYPTION_KEY=...)` works.
+  - New:
+    - System checks warn about `unique=True` (`encrypted_model_fields.W001`),
+      `db_index=True` (`W002`), and `primary_key=True` (`W003`) on encrypted
+      fields.
+    - README sections on querying, decryption errors, plaintext migration,
+      and key rotation.
+  - Packaging and development:
+    - Build with uv and `uv_build` using standard `[project]` metadata; the
+      version is declared only in `pyproject.toml`.
+    - Tests are no longer shipped in the wheel.
+    - ruff and pre-commit replace flake8; the defunct Travis configuration
+      is removed.
+    - Add the document-first AI development workflow (`AGENTS.md`,
+      `docs/`, `features/`).
 - 0.6.5 - RE-Correct links to repository and homepage
   - Move back to Github, update with Claude Code
 - 0.6.4 - Correct links to repository and homepage
