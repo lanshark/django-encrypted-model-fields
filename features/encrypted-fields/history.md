@@ -82,6 +82,57 @@ Verification:
 - `flake8 encrypted_model_fields testapp`: one existing warning, F401 unused import in
   `testapp/admin.py`, not introduced by this step; ruff addresses it in step 4.
 
+### 2026-12-10 - Step 5: load the key on first use
+
+Prompt:
+
+> Start step 5.
+
+Intent:
+
+- Replace the import-time `CRYPTER = get_crypter()` with a crypter built on first
+  use, cached, and cleared when `setting_changed` fires for `FIELD_ENCRYPTION_KEY`.
+- Keep `get_crypter()`, `encrypt_str()`, `decrypt_str()`, and reading
+  `encrypted_model_fields.fields.CRYPTER` working.
+- Remove the manual `CRYPTER` resets from the tests; add tests for
+  `override_settings`, importing without a key, and `generate_encryption_key`.
+- Correct the README note that says the management command only works in projects
+  that do not import the fields.
+
+Affected documents:
+
+- `features/encrypted-fields/feature.md` (drop the 0.7.0 markers for these items)
+- `docs/architecture.md` (System Overview, Conventions, Decided Changes)
+- `README.md` (Generating an Encryption Key)
+
+Implementation summary:
+
+- `fields.py`: removed `CRYPTER = get_crypter()`. Added `_get_cached_crypter()`
+  (builds and caches the `MultiFernet` on first use), a `setting_changed` receiver
+  `_reset_crypter` that clears the cache for `FIELD_ENCRYPTION_KEY`, and a
+  module-level `__getattr__` that serves `CRYPTER` from the cache. `encrypt_str` and
+  `decrypt_str` use the cache; `get_crypter()` is unchanged.
+- `testapp/tests.py`: removed the five manual `CRYPTER` assignments from
+  `test_rotating_keys`.
+- `testapp/test_key_settings.py`: new `TestLazyCrypter` with five tests:
+  `override_settings` switches keys; the crypter is cached; `CRYPTER` is readable;
+  unknown module attributes still raise `AttributeError`; and, in a fresh
+  interpreter with no key configured, importing the fields and running
+  `generate_encryption_key` succeed while encrypting raises `ImproperlyConfigured`.
+- `README.md`: replaced the note that the management command only works in projects
+  that do not import the package.
+- Behavior note for the CHANGELOG: assigning `fields.CRYPTER` no longer changes the
+  key used for encryption; use settings (or `override_settings` in tests).
+
+Verification:
+
+- `uv run python manage.py test`: 18 tests pass (13 existing, 5 new).
+- Against the previous `fields.py`, the `override_settings` and no-key tests fail
+  (1 error, 1 failure), confirming they exercise the change.
+- Python 3.10 with Django 5.2 and cryptography 42.0.0 (lowest-direct): 18 tests pass.
+- `uv run pre-commit run --all-files`: all hooks pass (ruff format reflowed one new
+  test file on the first run).
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

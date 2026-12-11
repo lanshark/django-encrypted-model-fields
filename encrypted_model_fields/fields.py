@@ -6,6 +6,8 @@ import django.db.models
 from django.conf import settings
 from django.core import validators
 from django.core.exceptions import ImproperlyConfigured
+from django.core.signals import setting_changed
+from django.dispatch import receiver
 from django.utils import timezone
 from django.utils.functional import cached_property
 
@@ -43,17 +45,40 @@ def get_crypter():
     return cryptography.fernet.MultiFernet(keys)
 
 
-CRYPTER = get_crypter()
+_crypter: cryptography.fernet.MultiFernet | None = None
+
+
+def _get_cached_crypter() -> cryptography.fernet.MultiFernet:
+    """Return the crypter for the current settings, building it on first use."""
+    global _crypter
+    if _crypter is None:
+        _crypter = get_crypter()
+    return _crypter
+
+
+@receiver(setting_changed)
+def _reset_crypter(*, setting: str, **kwargs) -> None:
+    """Drop the cached crypter when FIELD_ENCRYPTION_KEY changes (e.g. override_settings)."""
+    global _crypter
+    if setting == "FIELD_ENCRYPTION_KEY":
+        _crypter = None
+
+
+def __getattr__(name: str):
+    # Keep the module-level CRYPTER attribute readable without building it at import time.
+    if name == "CRYPTER":
+        return _get_cached_crypter()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def encrypt_str(s):
     # be sure to encode the string to bytes
-    return CRYPTER.encrypt(s.encode("utf-8"))
+    return _get_cached_crypter().encrypt(s.encode("utf-8"))
 
 
 def decrypt_str(t):
     # be sure to decode the bytes to a string
-    return CRYPTER.decrypt(t.encode("utf-8")).decode("utf-8")
+    return _get_cached_crypter().decrypt(t.encode("utf-8")).decode("utf-8")
 
 
 def calc_encrypted_length(n):

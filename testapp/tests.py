@@ -167,9 +167,6 @@ class TestModelTestCase(TestCase):
         key2 = cryptography.fernet.Fernet.generate_key()
 
         with self.settings(FIELD_ENCRYPTION_KEY=key1):
-            # make sure we update the crypter with the new key
-            encrypted_model_fields.fields.CRYPTER = encrypted_model_fields.fields.get_crypter()
-
             test_date_today = datetime.date.today()
             test_date = datetime.date(2011, 1, 1)
             test_datetime = datetime.datetime(2011, 1, 1, 1, tzinfo=datetime.timezone.utc)
@@ -189,9 +186,6 @@ class TestModelTestCase(TestCase):
         # test that loading the instance from the database results in usable data
         # (since it uses the older key that's still configured)
         with self.settings(FIELD_ENCRYPTION_KEY=[key2, key1]):
-            # make sure we update the crypter with the new key
-            encrypted_model_fields.fields.CRYPTER = encrypted_model_fields.fields.get_crypter()
-
             inst = models.TestModel.objects.get()
             self.assertEqual(inst.enc_char_field, "This is a test string!")
             self.assertEqual(inst.enc_text_field, "This is a test string2!")
@@ -218,9 +212,6 @@ class TestModelTestCase(TestCase):
                 key2,
             ]
         ):
-            # make sure we update the crypter with the new key
-            encrypted_model_fields.fields.CRYPTER = encrypted_model_fields.fields.get_crypter()
-
             # test that loading the instance from the database results in usable data
             # (since it uses the older key that's still configured)
             inst = models.TestModel.objects.get()
@@ -246,9 +237,6 @@ class TestModelTestCase(TestCase):
                 key1,
             ]
         ):
-            # make sure we update the crypter with the new key
-            encrypted_model_fields.fields.CRYPTER = encrypted_model_fields.fields.get_crypter()
-
             # test that loading the instance from the database results in usable data
             # (since it uses the older key that's still configured)
             # Note we need to only load the enc_char_field because loading date field types
@@ -257,9 +245,6 @@ class TestModelTestCase(TestCase):
             inst = models.TestModel.objects.only("enc_char_field").get()
             self.assertNotEqual(inst.enc_char_field, "This is a test string!")
             self.assertEqual(inst.enc_char_field[:5], "gAAAA")
-
-        # reset the CRYPTER since we screwed with the default configuration with this test
-        encrypted_model_fields.fields.CRYPTER = encrypted_model_fields.fields.get_crypter()
 
     @mock.patch("django.db.connection.ops.integer_field_range")
     def test_integer_field_validators(self, integer_field_range):

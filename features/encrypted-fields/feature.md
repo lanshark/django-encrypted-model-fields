@@ -36,12 +36,12 @@ Keys:
   The first key encrypts; every key can decrypt (`MultiFernet`).
 - A missing, empty, or malformed setting raises `ImproperlyConfigured` when the key is
   first needed.
-- (0.7.0) The key is not read at import time. The crypter is built on first use,
+- The key is not read at import time. The crypter is built on first use,
   cached, and rebuilt when Django's `setting_changed` signal fires for
   `FIELD_ENCRYPTION_KEY`. `get_crypter()`, `encrypt_str()`, and `decrypt_str()` keep
   their signatures; `encrypted_model_fields.fields.CRYPTER` remains readable.
-- `manage.py generate_encryption_key` prints a new Fernet key. (0.7.0) It works in
-  projects that already import the fields.
+- `manage.py generate_encryption_key` prints a new Fernet key. It works in projects
+  that already import the fields.
 
 Saving and loading:
 
@@ -79,7 +79,7 @@ Queries:
   prefix `gAAAAA`.
 - Keys can be rotated: data written with key A is readable with `[B, A]`, is
   re-encrypted with B on save, and is then readable with `[B]` alone.
-- (0.7.0) `override_settings(FIELD_ENCRYPTION_KEY=...)` takes effect without manual
+- `override_settings(FIELD_ENCRYPTION_KEY=...)` takes effect without manual
   resets, and `import encrypted_model_fields.fields` succeeds with no key configured.
 - (0.7.0) Loading a value encrypted with a key that is no longer configured raises
   `DecryptionError`; with `FIELD_ENCRYPTION_ALLOW_PLAINTEXT = True` it still raises.

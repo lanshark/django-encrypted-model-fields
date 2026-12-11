@@ -31,10 +31,12 @@ Components, all in `encrypted_model_fields/`:
   `settings.FIELD_ENCRYPTION_KEY` (a single key, or a list or tuple of keys), wraps
   each in `cryptography.fernet.Fernet`, and combines them in a `MultiFernet`. Raises
   `ImproperlyConfigured` when the setting is missing, empty, or malformed.
-- **Module-level crypter** (`fields.py`: `CRYPTER = get_crypter()`). Built once at
-  import time and used by `encrypt_str` and `decrypt_str`. Importing
-  `encrypted_model_fields.fields` therefore requires a valid key to be configured
-  already.
+- **Cached crypter** (`fields.py`: `_get_cached_crypter`). Built from settings the
+  first time `encrypt_str` or `decrypt_str` needs it, cached in the module, and
+  cleared by a `setting_changed` receiver when `FIELD_ENCRYPTION_KEY` changes (for
+  example under `override_settings`). Importing the fields needs no key. A
+  module-level `__getattr__` keeps `fields.CRYPTER` readable; assigning to it has no
+  effect.
 - **`EncryptedMixin`**. Overrides the Django field hooks:
   - `get_db_prep_save`: runs the wrapped field's preparation, converts the result with
     `str()`, encrypts it, and returns a UTF-8 Fernet token string.
@@ -108,7 +110,7 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
 `features/packaging-tooling/`. The release each change belongs to is in
 `docs/vision.md` (Release Path).
 
-- **Lazy crypter.** Build the `MultiFernet` on first use, cache it, and rebuild it when
+- **Lazy crypter** (done in step 5, 2026-12-10). Build the `MultiFernet` on first use, cache it, and rebuild it when
   Django's `setting_changed` signal fires for `FIELD_ENCRYPTION_KEY`. Importing the
   fields will no longer need a key, `generate_encryption_key` works in any project,
   and `override_settings` works in tests (removing the manual `CRYPTER` resets).
@@ -168,8 +170,8 @@ The agent development flow is defined in `docs/ai/workflow.md`.
   bounds, and classifiers in `pyproject.toml`).
 - **Tests.** Django's test runner: `uv run python manage.py test` (settings in
   `testapp.settings`, SQLite). `tox` runs the Python × Django matrix in `tox.ini`.
-  Tests that change keys must also reset `encrypted_model_fields.fields.CRYPTER`,
-  because `override_settings` does not rebuild it.
+  Tests change keys with `override_settings(FIELD_ENCRYPTION_KEY=...)`; the cached
+  crypter is rebuilt automatically.
 - **Lint and format.** `uv run pre-commit run --all-files` runs ruff (lint and format,
   line length 120, migrations excluded; configured in `pyproject.toml`) and the other
   hooks. Install the git hook once per clone with `uv run pre-commit install`.
