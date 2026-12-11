@@ -1,8 +1,7 @@
 # django-encrypted-model-field Changelog
 
-    0.6.6 - Move back to Github, update with Claude Code
-
 - 0.6.5 - RE-Correct links to repository and homepage
+  - Move back to Github, update with Claude Code
 - 0.6.4 - Correct links to repository and homepage
 - 0.6.3 - Converted to poetry for build system
 - 0.6.2 - Bump support to any python \< 4
