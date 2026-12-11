@@ -70,10 +70,20 @@ limits the value in model and form validation only. It doesn't size the
 database column, and changing it doesn't create a migration.
 
 Available fields: `EncryptedCharField`, `EncryptedTextField`,
-`EncryptedEmailField`, `EncryptedDateField`, `EncryptedDateTimeField`,
+`EncryptedEmailField`, `EncryptedURLField`, `EncryptedUUIDField`,
+`EncryptedDateField`, `EncryptedDateTimeField`, `EncryptedTimeField`,
 `EncryptedBooleanField`, `EncryptedIntegerField`,
 `EncryptedPositiveIntegerField`, `EncryptedSmallIntegerField`,
-`EncryptedPositiveSmallIntegerField`, and `EncryptedBigIntegerField`.
+`EncryptedPositiveSmallIntegerField`, `EncryptedBigIntegerField`,
+`EncryptedPositiveBigIntegerField`, `EncryptedDecimalField`, and
+`EncryptedFloatField`.
+
+`EncryptedDecimalField` stores values rounded to its `decimal_places`, so
+they load exactly as a plain `DecimalField` returns them: with
+`decimal_places=2`, `Decimal("1.5")` loads as `Decimal("1.50")`. A value
+with more digits than `max_digits` allows raises
+`decimal.InvalidOperation` on save; model and form validation report it
+first.
 
 ### Rotating keys
 

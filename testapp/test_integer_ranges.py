@@ -16,6 +16,7 @@ LIMITS = {
     "enc_small_integer_field": (-32768, 32767),
     "enc_positive_small_integer_field": (0, 32767),
     "enc_big_integer_field": (-9223372036854775808, 9223372036854775807),
+    "enc_positive_big_integer_field": (0, 9223372036854775807),
 }
 
 

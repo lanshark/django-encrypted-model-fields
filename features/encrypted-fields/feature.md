@@ -36,21 +36,21 @@ Field types:
   32767), instead of a database connection. It is the same on every backend and
   correct in multi-database projects. Validators given to the field are kept.
 
-New field types (Planned, 1.0.0; see `adr/0004-store-decimal-and-json-values.md`):
+New field types (1.0.0; see `adr/0004-store-decimal-and-json-values.md`):
 
-- (Planned) `EncryptedDecimalField`, `EncryptedFloatField`, `EncryptedUUIDField`,
+- `EncryptedDecimalField`, `EncryptedFloatField`, `EncryptedUUIDField`,
   `EncryptedURLField`, `EncryptedTimeField`, and `EncryptedPositiveBigIntegerField`
   wrap the matching Django fields and store the string form of the prepared value:
   decimal text, `repr`-exact float text (including `inf`, `-inf`, and `nan`),
   hyphenated UUID text, the URL, ISO 8601 time text with microseconds, and integer
   digits.
-- (Planned) `EncryptedDecimalField` formats the value with Django's
+- `EncryptedDecimalField` formats the value with Django's
   `format_number(value, max_digits, decimal_places)` on save, so a loaded value
   equals what a plain `DecimalField` returns (for example `Decimal("1.5")` with
   `decimal_places=2` loads as `Decimal("1.50")`). A value that needs more than
   `max_digits` digits after rounding raises `decimal.InvalidOperation` on save; model
   validation reports it first.
-- (Planned) `EncryptedPositiveBigIntegerField` validates against the fixed range for
+- `EncryptedPositiveBigIntegerField` validates against the fixed range for
   `PositiveBigIntegerField` (0 to 9223372036854775807), like the other integer
   fields.
 - (Planned) `EncryptedJSONField` stores `json.dumps(value, cls=encoder)` and loads
