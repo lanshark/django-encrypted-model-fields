@@ -94,7 +94,9 @@ Fernet decrypt → wrapped field's `to_python` → Python value.
 ├── uv.lock
 ├── tox.ini                  # Python × Django test matrix
 ├── .travis.yml              # legacy CI configuration (no longer runs)
-├── .flake8, .coveragerc
+├── .pre-commit-config.yaml  # file checks, ruff, uv-lock, makemigrations --check
+├── .git-blame-ignore-revs   # formatting commits skipped by git blame
+├── .coveragerc
 ├── CHANGELOG.md, README.md, LICENSE
 ```
 
@@ -145,12 +147,11 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
 - **Test runner.** pytest with pytest-django; existing `TestCase` tests stay valid.
   Fix the suite for Django ≥ 5.0 and bring the `testapp` migration up to date before
   CI is enabled.
-- **Lint and format.** ruff (lint and format) replaces flake8 and pycodestyle, run
-  through pre-commit together with standard file checks, a `uv-lock` hook, and a
-  `makemigrations --check` hook. See `docs/adr/0002-use-ruff-and-pre-commit.md`.
-  When this lands, update the workflow's validation commands with
-  `copier update -a .copier-answers.agents.yml --data test_cmd=... --data
-  lint_cmd=...`.
+- **Lint and format** (done in steps 3–4, 2026-12-10). ruff (lint and format) replaces
+  flake8 and pycodestyle, run through pre-commit together with standard file checks,
+  a `uv-lock` hook, and a `makemigrations --check` hook. The workflow's validation
+  commands were updated with `copier update`. See
+  `docs/adr/0002-use-ruff-and-pre-commit.md`.
 
 ## Development Flow
 
@@ -169,8 +170,9 @@ The agent development flow is defined in `docs/ai/workflow.md`.
   `testapp.settings`, SQLite). `tox` runs the Python × Django matrix in `tox.ini`.
   Tests that change keys must also reset `encrypted_model_fields.fields.CRYPTER`,
   because `override_settings` does not rebuild it.
-- **Lint.** `uv run flake8 encrypted_model_fields testapp`, maximum line length 120
-  (`.flake8`; migrations excluded).
+- **Lint and format.** `uv run pre-commit run --all-files` runs ruff (lint and format,
+  line length 120, migrations excluded; configured in `pyproject.toml`) and the other
+  hooks. Install the git hook once per clone with `uv run pre-commit install`.
 - **Configuration.** One setting, `FIELD_ENCRYPTION_KEY`: a urlsafe-base64 Fernet key,
   or a list or tuple of keys with the newest first.
 - **Schema.** Encrypted columns are always text. Changing an encrypted field's

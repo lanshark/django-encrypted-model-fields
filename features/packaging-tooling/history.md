@@ -178,7 +178,10 @@ Implementation summary:
     `KeyError` (the error the mocked range lookup raises) instead of any
     `Exception` (B018 ×2, B017).
 - Mechanical commit `d01f76e` is listed in `.git-blame-ignore-revs`.
-- Pending: `copier update` for the validation commands (next commit).
+- `copier update --vcs-ref=:current:` (template kept at 2026.12.10.1) changed only
+  `test_cmd` and `lint_cmd` in `.copier-answers.agents.yml` and the Validation
+  section of `docs/ai/workflow.md`. `docs/architecture.md` Lint convention and
+  layout updated to match.
 
 Verification:
 

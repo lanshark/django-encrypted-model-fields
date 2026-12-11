@@ -68,8 +68,8 @@ relying on alongside the change.
 
 Run the checks relevant to the change:
 
-- Tests: `python manage.py test`
-- Lint/format: `flake8 encrypted_model_fields testapp`
+- Tests: `uv run python manage.py test`
+- Lint/format: `uv run pre-commit run --all-files`
 
 Code must not introduce new test failures or lint errors. Do not suppress linter
 warnings unless absolutely necessary. If validation cannot be run, say so and record
