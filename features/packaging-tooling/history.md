@@ -725,6 +725,40 @@ Verification:
   API).
 - `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
 
+### 2026-12-11 - Code of conduct; issue #5: pre-commit autoupdate
+
+Prompt:
+
+> I confirmed the new issue templates. Add the code of conduct and start work on
+> issue #5.
+
+Intent:
+
+- The maintainer confirmed on GitHub's "New issue" page that the four issue forms
+  from issue #6 appear (checked signed in; it could not be checked anonymously).
+- Add `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1) so GitHub's community profile
+  is complete. Enforcement contact: the maintainer's email address, which the
+  maintainer chose to publish.
+- Issue #5: add `.github/workflows/pre-commit-autoupdate.yml` per the "Repository
+  and release tooling (1.0.0)" requirement: weekly and on demand, runs
+  `pre-commit autoupdate`, and opens or updates a pull request with
+  `peter-evans/create-pull-request` using the `AUTOUPDATE_PAT` secret; hooks only
+  (Dependabot updates actions); not in forks; actions pinned to SHAs.
+- Two commits on one branch: the code of conduct, then issue #5.
+
+Affected documents:
+
+- `features/packaging-tooling/feature.md`, `docs/architecture.md`, `README.md`,
+  `CONTRIBUTING.md`, `CHANGELOG.md`
+
+Implementation summary:
+
+- Pending.
+
+Verification:
+
+- Pending.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

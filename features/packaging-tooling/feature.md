@@ -119,6 +119,8 @@ Repository and release tooling (1.0.0, proposed; issues #4–#6):
   the CHANGELOG. `CONTRIBUTING.md` sends questions and early ideas to Discussions.
 - `LICENSE` keeps the MIT text and both copyright notices (2015 FounderTherapy;
   LANshark Consulting Group, LLC, years extended to 2017-2026).
+- `CODE_OF_CONDUCT.md` is the Contributor Covenant 2.1, with the maintainer's email
+  address as the enforcement contact.
 
 ## Acceptance Criteria
 
@@ -147,8 +149,10 @@ Repository and release tooling (1.0.0, proposed; issues #4–#6):
 - (1.0.0) A manual run of the pre-commit autoupdate workflow either reports no
   changes or opens a pull request whose CI runs without a manual trigger.
 - (1.0.0) GitHub's community profile for the repository lists the license,
-  contributing guide, security policy, issue templates, and pull request template
-  (checked after merge to `main`).
+  contributing guide, code of conduct, security policy, and pull request template,
+  and the "New issue" page shows the four issue forms (the forms were confirmed by
+  the maintainer on 2026-12-11; the profile is checked after the code of conduct is
+  merged).
 
 ## Constraints
 

@@ -109,7 +109,7 @@ Fernet decrypt → wrapped field's `to_python` → Python value.
 ├── .github/ISSUE_TEMPLATE/  # bug, feature, docs, question forms; contact links
 ├── .github/pull_request_template.md
 ├── CHANGELOG.md, README.md, LICENSE
-├── CONTRIBUTING.md, SECURITY.md
+├── CONTRIBUTING.md, SECURITY.md, CODE_OF_CONDUCT.md
 ```
 
 ## Decided Changes
@@ -153,7 +153,8 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
   `SECURITY.md` (private reports through GitHub's vulnerability reporting),
   `.github/ISSUE_TEMPLATE/`, and `.github/pull_request_template.md`, adapted from
   `lanshark/django-copier`. `LICENSE` stays MIT with both copyright holders;
-  LANshark's years are extended to 2026.
+  LANshark's years are extended to 2026. `CODE_OF_CONDUCT.md` is the Contributor
+  Covenant 2.1.
 - **Supported versions** (packaging metadata done in step 2). Django 5.2 LTS and every
   newer supported release, on Python 3.10+ (each Django release sets its own Python
   minimum).
