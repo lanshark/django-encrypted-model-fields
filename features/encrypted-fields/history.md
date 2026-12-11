@@ -637,6 +637,57 @@ Verification:
   `forms.URLField` notice noted in step 1.
 - `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
 
+### 2026-12-11 - Key rotation command: plan and step 0
+
+Prompt:
+
+> Plan rotation command. (Plan approved, "run all steps": step 0 documents, step 1
+> fixes saving expressions to encrypted fields, step 2 adds
+> `rotate_encryption_keys`, step 3 encrypts plaintext values when
+> `FIELD_ENCRYPTION_ALLOW_PLAINTEXT` is set. Commit each step; do not push.)
+
+Intent:
+
+- Add a `rotate_encryption_keys` management command that re-encrypts stored values
+  with the first key, for 1.0.0 (`docs/vision.md`).
+- Prototype (scratch script, SQLite): the ORM can read raw stored tokens with
+  `ExpressionWrapper(F(name), output_field=TextField())`, and a conditional update
+  (`WHERE pk = %s AND column = <token read>`) updates no rows when the value changed.
+- The prototype also showed a bug in 0.8.0: `EncryptedMixin.get_db_prep_save`
+  converts expressions with `str()` and encrypts the text, so
+  `update(field=Value("x"))` stores `"Value('x')"`, `update(a=F("b"))` stores
+  `"Col(...)"`, and `bulk_update()` stores `"CASE WHEN ... END"`, all silently.
+  Django's own `Field.get_db_prep_save` returns expressions unchanged.
+
+Affected documents:
+
+- `features/encrypted-fields/feature.md`
+- `features/encrypted-fields/adr/0005-expressions-on-encrypted-fields.md` (new)
+- `features/encrypted-fields/adr/0006-rotate-stored-tokens.md` (new)
+- `docs/architecture.md`
+
+Implementation summary:
+
+- Step 0 (documentation only): `feature.md` "(Planned)" requirements for saving
+  expressions and for the rotation command, and three "(1.0.0)" acceptance criteria;
+  feature ADR 0005 (allowed expressions) and ADR 0006 (rotate stored tokens in place);
+  `docs/architecture.md` Decided Changes.
+- The expression rule was refined from the approved plan ("`Value` encrypted, other
+  expressions raise") after a second prototype showed `bulk_update()` and `F()` copies
+  are also corrupted today: expressions whose values are already encrypted
+  (`bulk_update()`'s `Case`, `F()` to an encrypted field) are allowed, so
+  `bulk_update()` works.
+
+Verification:
+
+- Second prototype (SQLite, Django 6.1): `bulk_update()` stored
+  `"CASE WHEN <WhereNode ...> THEN Value('changed'), ELSE Value(None)"`, and
+  `update(enc_text_field=F("enc_char_field"))` stored
+  `"Col(testapp_testmodel, testapp.TestModel.enc_char_field)"`. Django's
+  `SQLUpdateCompiler` calls `field.get_db_prep_save` with resolved expressions;
+  `SQLInsertCompiler` does not.
+- Documentation only; `uv run pre-commit run --all-files` passes.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

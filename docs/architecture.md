@@ -140,8 +140,14 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
   `connection.timezone` (UTC unless the database sets `TIME_ZONE`), which also corrects
   rows already written on SQLite and MySQL. New saves store an ISO 8601 string that
   includes the offset.
-- **Key rotation command.** A management command re-encrypts every encrypted field
-  with the newest key via `MultiFernet.rotate()`, in batches.
+- **Key rotation command** (1.0.0). `rotate_encryption_keys` re-encrypts every
+  encrypted field with the newest key via `MultiFernet.rotate()`, in batches, on the
+  stored tokens, with conditional updates so concurrent writes are not lost. See
+  `features/encrypted-fields/adr/0006-rotate-stored-tokens.md`.
+- **Expressions on encrypted fields** (1.0.0). Saving expressions to encrypted fields
+  allows only those that yield encrypted values (`Value`, `F()` to an encrypted field,
+  and what `bulk_update()` builds); others raise `FieldError`. See
+  `features/encrypted-fields/adr/0005-expressions-on-encrypted-fields.md`.
 - **New field types** (done for 1.0.0, 2026-12-11). Decimal, Float, JSON, UUID, URL, Time,
   PositiveBigInteger. Decimal values are rounded with Django's `format_number` on
   save; JSON is stored as `json.dumps` text using the field's encoder and decoder.
