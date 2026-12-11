@@ -68,12 +68,34 @@ TEMPLATES = [
 ]
 
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": os.path.join(BASE_DIR, "db.sqlite3"),
+# The test database is chosen with the DB_BACKEND environment variable: "sqlite"
+# (default), "postgres", or "mysql". Connection details for PostgreSQL and MySQL come
+# from DB_HOST, DB_PORT, DB_NAME, DB_USER, and DB_PASSWORD.
+DB_BACKEND = os.environ.get("DB_BACKEND", "sqlite")
+
+if DB_BACKEND == "sqlite":
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": os.path.join(BASE_DIR, "db.sqlite3"),
+        }
     }
-}
+elif DB_BACKEND in ("postgres", "mysql"):
+    DATABASES = {
+        "default": {
+            "ENGINE": f"django.db.backends.{'postgresql' if DB_BACKEND == 'postgres' else 'mysql'}",
+            "HOST": os.environ.get("DB_HOST", "127.0.0.1"),
+            "PORT": os.environ.get("DB_PORT", "5432" if DB_BACKEND == "postgres" else "3306"),
+            "NAME": os.environ.get("DB_NAME", "encrypted_fields"),
+            "USER": os.environ.get("DB_USER", "postgres" if DB_BACKEND == "postgres" else "root"),
+            "PASSWORD": os.environ.get("DB_PASSWORD", ""),
+        }
+    }
+    if DB_BACKEND == "mysql":
+        DATABASES["default"]["OPTIONS"] = {"charset": "utf8mb4"}
+        DATABASES["default"]["TEST"] = {"CHARSET": "utf8mb4", "COLLATION": "utf8mb4_unicode_ci"}
+else:
+    raise ValueError(f"Unknown DB_BACKEND {DB_BACKEND!r}; use sqlite, postgres, or mysql.")
 
 
 AUTH_PASSWORD_VALIDATORS = [

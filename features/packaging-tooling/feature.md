@@ -63,8 +63,10 @@ Testing (0.8.0):
 - The workflow's test command (`docs/ai/workflow.md`) becomes `uv run pytest`, set
   through `copier update`.
 - `testapp/settings.py` selects the database from environment variables (SQLite by
-  default; PostgreSQL or MySQL when configured). Database drivers are in separate
-  dependency groups: `postgres` (psycopg 3) and `mysql` (mysqlclient).
+  default; `DB_BACKEND=postgres` or `mysql` with `DB_HOST`, `DB_PORT`, `DB_NAME`,
+  `DB_USER`, and `DB_PASSWORD`). Database drivers are in separate dependency groups:
+  `postgres` (`psycopg[binary]>=3.1.8`) and `mysql` (`mysqlclient>=2.2.1`), the
+  minimums Django 5.2 and 6.x support.
 
 CI (0.8.0; see `docs/adr/0003-github-actions-ci-and-trusted-publishing.md`):
 

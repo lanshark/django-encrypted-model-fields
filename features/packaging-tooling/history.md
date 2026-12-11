@@ -360,7 +360,8 @@ Implementation summary:
   longer installed). `uv.lock` updated.
 - `docs/architecture.md` Tests convention and the pytest acceptance criterion in
   `feature.md` updated.
-- Pending after review: commit, then `copier update` for `test_cmd = "uv run pytest"`.
+- Committed as `0357cb0`; `copier update` set `test_cmd = "uv run pytest"` in
+  `869d1e6`.
 
 Verification:
 
@@ -370,6 +371,55 @@ Verification:
 - `uv run python manage.py test`: 44 tests pass.
 - Lowest-direct on Python 3.10 (pytest 8.0.0, pytest-django 4.9.0, pytest-cov 6.0.0,
   Django 5.2): 44 passed.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
+### 2026-12-10 - 0.8.x step 2: PostgreSQL and MySQL in the test app
+
+Prompt:
+
+> Commit, start step 2.
+
+Intent:
+
+- `testapp/settings.py` selects the database from environment variables, SQLite by
+  default.
+- Add `postgres` (psycopg 3) and `mysql` (mysqlclient) dependency groups.
+- Run the full suite against real PostgreSQL and MySQL in local containers.
+
+Affected documents:
+
+- `features/packaging-tooling/feature.md`
+- `docs/architecture.md` (Conventions), `README.md` (Development)
+
+Implementation summary:
+
+- `testapp/settings.py`: `DB_BACKEND` (`sqlite` default, `postgres`, `mysql`) and
+  `DB_HOST`/`DB_PORT`/`DB_NAME`/`DB_USER`/`DB_PASSWORD` select the database; MySQL
+  uses `utf8mb4` for the connection and test database. An unknown backend raises.
+- `pyproject.toml`: `postgres = ["psycopg[binary]>=3.1.8"]` and
+  `mysql = ["mysqlclient>=2.2.1"]` dependency groups; `uv.lock` updated.
+- README Development section and `docs/architecture.md` Tests convention describe
+  `uv run pytest` and running on PostgreSQL/MySQL.
+
+Verification:
+
+- SQLite: `uv run pytest` 44 passed.
+- MySQL 8.4 (container), Python 3.14 / Django 6.1 in a `python:3.14` container
+  (mysqlclient 2.3.2 built there; this machine has no MySQL client headers):
+  44 passed.
+- PostgreSQL 17 (container), psycopg 3: **3 failed, 41 passed** on both Python 3.15 /
+  Django 6.1.4 and the lowest-direct Python 3.10 / Django 5.2 set
+  (`test_value`, `test_raw_value`, `test_rotating_keys`). Saving any encrypted
+  integer field raises `KeyError: 'TextField'`: `IntegerField.get_db_prep_value`
+  calls `connection.ops.adapt_integerfield_value(value, self.get_internal_type())`,
+  and the PostgreSQL backend's psycopg 3 adapter map has no `"TextField"` entry.
+  Other backends return the value unchanged, so SQLite and MySQL pass. This is a
+  pre-existing bug in `encrypted_model_fields/fields.py`, not caused by this step.
+- A prototype fix (`get_db_prep_save` calls `self.get_prep_value(value)` instead of
+  `super().get_db_prep_save(...)`) passed 44/44 on PostgreSQL at both version sets
+  and on SQLite; it was reverted and is proposed as its own step (encrypted-fields).
+- The "full suite passes against PostgreSQL" acceptance criterion is not met until
+  that fix lands.
 - `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
 
 ## Consolidated Implementation Notes
