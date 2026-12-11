@@ -1,5 +1,12 @@
 # django-encrypted-model-field Changelog
 
+- Unreleased
+  - Packaging and development:
+    - Add a contributing guide (`CONTRIBUTING.md`), a security policy
+      (`SECURITY.md`) with private vulnerability reporting through
+      GitHub, issue templates, and a pull request template.
+    - Update the copyright years in `LICENSE`.
+
 - 0.8.0 - CI on SQLite, PostgreSQL, and MySQL; PyPI publishing
   - Upgrading from PyPI: 0.7.0 was released on GitHub only, so this is
     the first PyPI release since 0.6.5. Read the 0.7.0 breaking changes

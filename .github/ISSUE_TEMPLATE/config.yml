@@ -1,0 +1,21 @@
+blank_issues_enabled: true
+contact_links:
+    - name: "🔒 Report a security vulnerability"
+      url: "https://github.com/lanshark/django-encrypted-model-fields/security/advisories/new"
+      about: "Report vulnerabilities privately, not in a public issue (see SECURITY.md)"
+
+    - name: "💬 Ask a question"
+      url: "https://github.com/lanshark/django-encrypted-model-fields/discussions/categories/q-a"
+      about: "Ask how to use the package in GitHub Discussions (Q&A)"
+
+    - name: "💡 Share an idea"
+      url: "https://github.com/lanshark/django-encrypted-model-fields/discussions/categories/ideas"
+      about: "Discuss an idea before it becomes a feature request (Discussions, Ideas)"
+
+    - name: "📖 README"
+      url: "https://github.com/lanshark/django-encrypted-model-fields#readme"
+      about: "Setup, key rotation, querying, decryption errors, and upgrading"
+
+    - name: "📝 Changelog"
+      url: "https://github.com/lanshark/django-encrypted-model-fields/blob/main/CHANGELOG.md"
+      about: "What changed in each release, including breaking changes"

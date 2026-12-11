@@ -11,7 +11,8 @@ users get correct metadata on PyPI.
 Packaging and Tooling (0.7.0): implemented and released on GitHub as `0.7.0` on
 2026-12-10 (not published to PyPI). Testing and CI (0.8.0): implemented and passing
 on GitHub. Publishing (0.8.0): implemented; 0.8.0 was published to PyPI on
-2026-12-11. Repository and release tooling (1.0.0): proposed. Criteria marked
+2026-12-11. Repository and release tooling (1.0.0): issue #6
+implemented; #4 and #5 proposed. Criteria marked
 "(1.0.0)" are not met yet. See `docs/vision.md`, Release Path.
 
 State before 0.7.0: Poetry (`poetry-core`) build with `[tool.poetry]` metadata,
@@ -107,13 +108,17 @@ Repository and release tooling (1.0.0, proposed; issues #4–#6):
   (repository-scoped token with Contents and Pull requests read/write, created by
   the maintainer). It runs only in `lanshark`'s repository, not in forks. Actions are
   pinned to commit SHAs; GitHub Actions versions are left to Dependabot.
-- (1.0.0) `CONTRIBUTING.md`, `SECURITY.md`, and `.github/ISSUE_TEMPLATE/` (bug
-  report, feature request, documentation, question, and `config.yml`), and a pull
-  request template, adapted from `lanshark/django-copier` to this package (uv, pytest,
-  the `DB_BACKEND` test databases, pre-commit, the document-first workflow).
-  `SECURITY.md` asks for private reports and states which versions get fixes.
-- (1.0.0) `LICENSE` keeps the MIT text and both copyright notices (2015
-  FounderTherapy; LANshark Consulting Group, LLC, years extended to 2017-2026).
+- `CONTRIBUTING.md`, `SECURITY.md`, and `.github/ISSUE_TEMPLATE/` (bug report,
+  feature request, documentation, question, and `config.yml`), and a pull request
+  template, adapted from `lanshark/django-copier` to this package (uv, pytest, the
+  `DB_BACKEND` test databases, pre-commit, the document-first workflow).
+  `SECURITY.md` asks for private reports through GitHub's private vulnerability
+  reporting (no email address) and states that only the latest release gets fixes.
+  Issue templates apply only labels that exist in the repository; `config.yml` links
+  to the private report form, GitHub Discussions (Q&A and Ideas), the README, and
+  the CHANGELOG. `CONTRIBUTING.md` sends questions and early ideas to Discussions.
+- `LICENSE` keeps the MIT text and both copyright notices (2015 FounderTherapy;
+  LANshark Consulting Group, LLC, years extended to 2017-2026).
 
 ## Acceptance Criteria
 
@@ -142,7 +147,8 @@ Repository and release tooling (1.0.0, proposed; issues #4–#6):
 - (1.0.0) A manual run of the pre-commit autoupdate workflow either reports no
   changes or opens a pull request whose CI runs without a manual trigger.
 - (1.0.0) GitHub's community profile for the repository lists the license,
-  contributing guide, security policy, and issue templates.
+  contributing guide, security policy, issue templates, and pull request template
+  (checked after merge to `main`).
 
 ## Constraints
 

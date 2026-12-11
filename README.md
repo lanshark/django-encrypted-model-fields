@@ -178,6 +178,11 @@ the same range on every database. On SQLite and MySQL, forms and
 
 ## Development
 
+See [CONTRIBUTING.md](https://github.com/lanshark/django-encrypted-model-fields/blob/main/CONTRIBUTING.md)
+for how to propose changes, and
+[SECURITY.md](https://github.com/lanshark/django-encrypted-model-fields/blob/main/SECURITY.md)
+for reporting vulnerabilities privately.
+
 The project uses [uv](https://docs.astral.sh/uv/) and
 [pre-commit](https://pre-commit.com/):
 

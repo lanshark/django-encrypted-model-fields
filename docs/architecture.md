@@ -106,7 +106,10 @@ Fernet decrypt → wrapped field's `to_python` → Python value.
 ├── .github/workflows/ci.yml # lint, SQLite matrix, lowest versions, PostgreSQL, MySQL
 ├── .github/workflows/publish.yml # on release: check tag, build, test wheel, upload
 ├── .github/dependabot.yml   # weekly updates for actions and uv dependencies
+├── .github/ISSUE_TEMPLATE/  # bug, feature, docs, question forms; contact links
+├── .github/pull_request_template.md
 ├── CHANGELOG.md, README.md, LICENSE
+├── CONTRIBUTING.md, SECURITY.md
 ```
 
 ## Decided Changes
@@ -146,9 +149,11 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
   `pre-commit autoupdate` and opens a pull request with the changes, using a
   repository-scoped personal access token (`AUTOUPDATE_PAT`) so CI runs on it.
   Dependabot keeps updating GitHub Actions; the workflow does not touch them.
-- **Contributor documents** (1.0.0, issue #6). `CONTRIBUTING.md`, `SECURITY.md`, and
-  `.github/ISSUE_TEMPLATE/` adapted from `lanshark/django-copier`. `LICENSE` stays MIT
-  with both copyright holders; LANshark's years are extended to 2026.
+- **Contributor documents** (done for 1.0.0, issue #6, 2026-12-11). `CONTRIBUTING.md`,
+  `SECURITY.md` (private reports through GitHub's vulnerability reporting),
+  `.github/ISSUE_TEMPLATE/`, and `.github/pull_request_template.md`, adapted from
+  `lanshark/django-copier`. `LICENSE` stays MIT with both copyright holders;
+  LANshark's years are extended to 2026.
 - **Supported versions** (packaging metadata done in step 2). Django 5.2 LTS and every
   newer supported release, on Python 3.10+ (each Django release sets its own Python
   minimum).
