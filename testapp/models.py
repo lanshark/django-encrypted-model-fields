@@ -28,3 +28,12 @@ class TestModel(django.db.models.Model):
 
     def __str__(self) -> str:
         return f"TestModel {self.pk}"
+
+
+class InheritedModel(TestModel):
+    """A multi-table child of TestModel, for checking that inherited fields are rotated once."""
+
+    enc_extra_field = fields.EncryptedCharField(max_length=100, null=True)
+
+    def __str__(self) -> str:
+        return f"InheritedModel {self.pk}"

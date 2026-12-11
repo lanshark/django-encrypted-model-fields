@@ -728,6 +728,55 @@ Verification:
 - `uv run pytest`: 86 passed on SQLite (PostgreSQL and MySQL run after step 3).
 - `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
 
+### 2026-12-11 - Key rotation command: step 2 (command)
+
+Prompt:
+
+> (Continuing the approved plan, "run all steps".)
+
+Intent:
+
+- Implement `manage.py rotate_encryption_keys` per `feature.md` and ADR 0006, without
+  the plaintext handling (step 3).
+
+Implementation summary:
+
+- `encrypted_model_fields/management/commands/rotate_encryption_keys.py` (new):
+  selects concrete, managed models allowed on `--database` (all, or the
+  `app_label[.ModelName]` arguments), skipping models without own encrypted fields
+  and, with a message, models whose primary key is encrypted. For each model it reads
+  `pk` and the raw tokens of its `local_concrete_fields` that are encrypted
+  (`ExpressionWrapper(F(name), output_field=TextField())`) in keyset batches
+  (`pk__gt`, `--batch-size`), and for each non-NULL token: skips it if the first key
+  decrypts it, else `MultiFernet.rotate()`s it and writes it with
+  `UPDATE ... WHERE pk = %s AND column = <old token>` inside one transaction per
+  batch; rowcount 0 counts as changed during the run. Undecryptable tokens are
+  counted and their primary keys listed on stderr (20 per field); the command then
+  raises `CommandError`. `--dry-run` counts without writing. Missing or invalid keys
+  raise `CommandError`.
+- `testapp/models.py`: `InheritedModel(TestModel)` with `enc_extra_field`; migration
+  `0005_inherited_model`. `testapp/test_queries.py`: the no-warnings check iterates
+  `_meta.fields`, since `get_fields()` now includes the reverse one-to-one relation.
+- `testapp/test_rotate_command.py` (new, 14 tests): rotation from `[A]` via `[B, A]` to
+  `[B]` for char, text, integer, boolean, datetime, and JSON values; a second run
+  rotates nothing; NULLs skipped; `auto_now` value kept; dry run writes nothing;
+  batch size 2 over 5 rows; a row changed between read and write keeps the new
+  value; undecryptable values kept, listed by primary key without the plaintext,
+  and a `CommandError`; inherited fields rotated once, on the parent; unknown labels,
+  invalid options, a missing key; a single key rotates nothing.
+- Found while testing: positional arguments reach `handle()` as the `labels` option,
+  not `*args`, so the first version ignored them.
+- README "Rotating keys" (steps and options), CHANGELOG "New", `feature.md`
+  requirements (only plaintext handling still "(Planned)"), SKILL.md guidance,
+  `docs/architecture.md` (layout and done).
+
+Verification:
+
+- `uv run pytest`: 100 passed on SQLite; the command module has 94% branch coverage
+  (uncovered: the bytes-token decode, the unmanaged/proxy skip, the encrypted-pk skip,
+  and the "and N more" suffix). PostgreSQL and MySQL run after step 3.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

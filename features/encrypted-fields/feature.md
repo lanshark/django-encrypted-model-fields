@@ -73,33 +73,35 @@ Keys:
 - `manage.py generate_encryption_key` prints a new Fernet key. It works in projects
   that already import the fields.
 
-Key rotation command (Planned, 1.0.0; see `adr/0006-rotate-stored-tokens.md`):
+Key rotation command (1.0.0; see `adr/0006-rotate-stored-tokens.md`):
 
-- (Planned) `manage.py rotate_encryption_keys [app_label[.ModelName] ...]` re-encrypts
+- `manage.py rotate_encryption_keys [app_label[.ModelName] ...]` re-encrypts
   every stored value of every encrypted field with the first key in
   `FIELD_ENCRYPTION_KEY`, using `MultiFernet.rotate()`. With no arguments it covers
   every installed concrete model; inherited fields are processed once, on the model
   that defines them. Proxy and unmanaged models are skipped.
-- (Planned) It reads and writes stored tokens directly: values are not converted to
+- It reads and writes stored tokens directly: values are not converted to
   Python types, `save()` is not called, no signals are sent, and `auto_now` fields do
   not change.
-- (Planned) Each value is written with a conditional update that matches the token
+- Each value is written with a conditional update that matches the token
   that was read. If the row changed in the meantime, it is left alone and counted as
   changed during the run, so the command can run while the application is writing.
-- (Planned) Values that the first key already decrypts are skipped. NULL values are
+- Values that the first key already decrypts are skipped. NULL values are
   skipped.
-- (Planned) A value that no configured key can decrypt is left unchanged and reported
+- A value that no configured key can decrypt is left unchanged and reported
   by model, field, and primary key (never the value). The command processes the
   remaining values and then exits with an error.
 - (Planned) With `FIELD_ENCRYPTION_ALLOW_PLAINTEXT = True`, a stored value that is not
   a Fernet token is encrypted with the first key, which finishes a plaintext
   migration. Without the setting, such values are reported as undecryptable.
-- (Planned) Options: `--batch-size N` (rows per batch and transaction, default 1000),
+- Options: `--batch-size N` (rows per batch and transaction, default 1000),
   `--database ALIAS` (default `default`), and `--dry-run` (count only; nothing is
   written).
-- (Planned) For each model and field it prints the number of values rotated, already
+- For each model and field it prints the number of values rotated, already
   current, changed during the run, and undecryptable (and encrypted from plaintext,
-  when allowed), with totals.
+  when allowed), with totals. Undecryptable values are listed by primary key on
+  stderr (at most 20 per field). Models whose primary key is encrypted are skipped
+  with a message.
 
 Saving and loading:
 

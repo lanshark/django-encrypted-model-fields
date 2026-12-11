@@ -91,12 +91,14 @@ Fernet decrypt → wrapped field's `to_python` → Python value.
 ├── encrypted_model_fields/  # the distributed package
 │   ├── __init__.py          # __version__, read from installed package metadata
 │   ├── fields.py            # key handling, EncryptedMixin, all field classes
-│   └── management/commands/generate_encryption_key.py
+│   └── management/commands/ # generate_encryption_key.py, rotate_encryption_keys.py
 ├── testapp/                 # Django app used only by the test suite
-│   ├── models.py            # TestModel with one field of each encrypted type
-│   ├── migrations/          # 0001_initial
+│   ├── models.py            # TestModel (one field of each type), InheritedModel
+│   ├── migrations/          # 0001_initial to 0005_inherited_model
 │   ├── settings.py          # test settings: DB_BACKEND (default SQLite), test key
 │   ├── test_key_settings.py # FIELD_ENCRYPTION_KEY parsing tests
+│   ├── test_*.py            # per-topic tests (queries, datetimes, expressions, ...)
+│   ├── test_rotate_command.py # rotate_encryption_keys tests
 │   └── tests.py             # round-trip, raw storage, rotation, validation tests
 ├── manage.py                # runs with DJANGO_SETTINGS_MODULE=testapp.settings
 ├── pyproject.toml           # [project] metadata, uv_build backend, dependency groups
@@ -140,11 +142,11 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
   `connection.timezone` (UTC unless the database sets `TIME_ZONE`), which also corrects
   rows already written on SQLite and MySQL. New saves store an ISO 8601 string that
   includes the offset.
-- **Key rotation command** (1.0.0). `rotate_encryption_keys` re-encrypts every
+- **Key rotation command** (done for 1.0.0, 2026-12-11). `rotate_encryption_keys` re-encrypts every
   encrypted field with the newest key via `MultiFernet.rotate()`, in batches, on the
   stored tokens, with conditional updates so concurrent writes are not lost. See
   `features/encrypted-fields/adr/0006-rotate-stored-tokens.md`.
-- **Expressions on encrypted fields** (1.0.0). Saving expressions to encrypted fields
+- **Expressions on encrypted fields** (done for 1.0.0, 2026-12-11). Saving expressions to encrypted fields
   allows only those that yield encrypted values (`Value`, `F()` to an encrypted field,
   and what `bulk_update()` builds); others raise `FieldError`. See
   `features/encrypted-fields/adr/0005-expressions-on-encrypted-fields.md`.
