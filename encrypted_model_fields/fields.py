@@ -1,5 +1,6 @@
 import base64
 import itertools
+import json
 
 import cryptography.fernet
 import django.db.models
@@ -331,3 +332,17 @@ class EncryptedURLField(EncryptedMixin, django.db.models.URLField):
 
 class EncryptedTimeField(EncryptedMixin, django.db.models.TimeField):
     pass
+
+
+class EncryptedJSONField(EncryptedMixin, django.db.models.JSONField):
+    # Stored as JSON text with the field's encoder and decoder, not the backend's
+    # JSON adaptation. See features/encrypted-fields/adr/0004-store-decimal-and-json-values.md.
+    def _to_db_plaintext(self, value) -> str:
+        return json.dumps(value, cls=self.encoder)
+
+    def _from_db_plaintext(self, value, connection):
+        return json.loads(value, cls=self.decoder)
+
+    def _check_supported(self, databases):
+        # The column is text, so the database does not need JSON support.
+        return []

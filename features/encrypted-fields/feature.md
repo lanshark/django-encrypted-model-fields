@@ -9,8 +9,8 @@ protected at rest while models are used like ordinary Django models.
 ## Status
 
 Implemented, including the Tier 1 changes for 0.7.0 (steps 5–8, 2026-12-10) and,
-for 0.8.0, the PostgreSQL integer save fix and fixed integer ranges (see
-`docs/vision.md`, Release Path). Requirements marked "(Planned)" describe behavior the
+for 0.8.0, the PostgreSQL integer save fix and fixed integer ranges, and for 1.0.0
+the seven new field types (2026-12-11; see `docs/vision.md`, Release Path). Requirements marked "(Planned)" describe behavior the
 code does not have yet.
 
 ## Requirements
@@ -53,7 +53,7 @@ New field types (1.0.0; see `adr/0004-store-decimal-and-json-values.md`):
 - `EncryptedPositiveBigIntegerField` validates against the fixed range for
   `PositiveBigIntegerField` (0 to 9223372036854775807), like the other integer
   fields.
-- (Planned) `EncryptedJSONField` stores `json.dumps(value, cls=encoder)` and loads
+- `EncryptedJSONField` stores `json.dumps(value, cls=encoder)` and loads
   with `json.loads(text, cls=decoder)`, using the field's `encoder` and `decoder`
   arguments. Python `None` is stored as SQL NULL; JSON `null` inside a document is
   kept. Key and path lookups (`data__key`, `data__has_key`, `data__contains`) raise

@@ -594,6 +594,49 @@ Verification:
   `URLField` model form; not from this package.
 - `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
 
+### 2026-12-11 - New field types: step 2
+
+Prompt:
+
+> Commit, start step 2.
+
+Intent:
+
+- Add `EncryptedJSONField` as specified in `feature.md` and feature ADR 0004: store
+  `json.dumps` text with the field's encoder, load with `json.loads` and its decoder,
+  `None` as SQL NULL, lookups rejected, no database JSON support required.
+
+Implementation summary:
+
+- `encrypted_model_fields/fields.py`: `EncryptedJSONField(EncryptedMixin, JSONField)`
+  overrides `_to_db_plaintext` (`json.dumps(value, cls=self.encoder)`),
+  `_from_db_plaintext` (`json.loads(value, cls=self.decoder)`), and
+  `_check_supported` (returns no errors). `None` stays SQL NULL through the mixin's
+  `get_db_prep_save`; lookups and key transforms are rejected by the mixin's
+  `get_lookup` and `get_transform`, which come first in the MRO. Django 5.2 and 6.1
+  `JSONField` have no `get_prep_value` override and name the check
+  `_check_supported`.
+- `testapp/models.py`: `enc_json_field` and `enc_json_encoder_field`
+  (`encoder=DjangoJSONEncoder`); migration `0004_json_field`.
+- `testapp/test_json_field.py` (new, 12 tests): documents round-trip with their
+  types (including falsy `False`, `0`, `""`, and nested `null`), `None` as SQL NULL,
+  the stored value is encrypted `json.dumps` text, encoder used, unserializable
+  values rejected by validation and on save, decoder used, encoder and decoder kept
+  in `deconstruct()`, exact/key/`has_key`/`contains` lookups raise, `isnull` works,
+  no check error when the database lacks JSON support, model form.
+- `testapp/tests.py`: `test_raw_value` sets both JSON fields.
+- `feature.md` (no "(Planned)" requirements left; status), `docs/architecture.md`
+  (done), README (field list and a JSON note), CHANGELOG "Unreleased".
+
+Verification:
+
+- `uv run pytest`: 76 passed (SQLite, Python 3.15, Django 6.1).
+- PostgreSQL 14 (Python 3.10, Django 5.2) and 18 (Python 3.15, Django 6.1): 76 passed
+  each. MySQL 8.0 (Python 3.10, Django 5.2) and 8.4 (Python 3.14, Django 6.1), in
+  podman containers: 76 passed each. The only warning is Django 5.2's
+  `forms.URLField` notice noted in step 1.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

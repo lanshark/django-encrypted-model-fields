@@ -75,8 +75,8 @@ Available fields: `EncryptedCharField`, `EncryptedTextField`,
 `EncryptedBooleanField`, `EncryptedIntegerField`,
 `EncryptedPositiveIntegerField`, `EncryptedSmallIntegerField`,
 `EncryptedPositiveSmallIntegerField`, `EncryptedBigIntegerField`,
-`EncryptedPositiveBigIntegerField`, `EncryptedDecimalField`, and
-`EncryptedFloatField`.
+`EncryptedPositiveBigIntegerField`, `EncryptedDecimalField`,
+`EncryptedFloatField`, and `EncryptedJSONField`.
 
 `EncryptedDecimalField` stores values rounded to its `decimal_places`, so
 they load exactly as a plain `DecimalField` returns them: with
@@ -84,6 +84,12 @@ they load exactly as a plain `DecimalField` returns them: with
 with more digits than `max_digits` allows raises
 `decimal.InvalidOperation` on save; model and form validation report it
 first.
+
+`EncryptedJSONField` stores its value as JSON text, using the field's
+`encoder` and `decoder` arguments as `JSONField` does; pass
+`encoder=DjangoJSONEncoder` to store dates and `Decimal` values. `None`
+is stored as SQL NULL. Key lookups such as `data__key` are not
+available, and the database does not need JSON support.
 
 ### Rotating keys
 

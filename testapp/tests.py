@@ -106,6 +106,8 @@ class TestModelTestCase(TestCase):
         inst.enc_uuid_field = uuid.UUID("12345678-1234-5678-1234-567812345678")
         inst.enc_url_field = "https://example.com/"
         inst.enc_time_field = datetime.time(1, 2, 3)
+        inst.enc_json_field = {"a": [1, None]}
+        inst.enc_json_encoder_field = {"when": datetime.date(2020, 1, 2)}
         inst.save()
 
         d = models.TestModel.objects.values()[0]
