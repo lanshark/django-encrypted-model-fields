@@ -185,8 +185,10 @@ The agent development flow is defined in `docs/ai/workflow.md`.
   set only in `pyproject.toml`; add a `CHANGELOG.md` entry for each release.
   Supported: Python 3.10+ and Django 5.2 to 6.x (`requires-python`, dependency
   bounds, and classifiers in `pyproject.toml`).
-- **Tests.** Django's test runner: `uv run python manage.py test` (settings in
-  `testapp.settings`, SQLite). `tox` runs the Python × Django matrix in `tox.ini`.
+- **Tests.** `uv run pytest` (pytest-django with `testapp.settings`, SQLite; coverage
+  of `encrypted_model_fields` via pytest-cov, configured in `pyproject.toml`).
+  `uv run python manage.py test` runs the same tests with Django's runner. `tox.ini`
+  is still present until CI replaces it later in 0.8.0.
   Tests change keys with `override_settings(FIELD_ENCRYPTION_KEY=...)`; the cached
   crypter is rebuilt automatically.
 - **Lint and format.** `uv run pre-commit run --all-files` runs ruff (lint and format,

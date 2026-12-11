@@ -99,7 +99,7 @@ Publishing (0.8.0; see ADR 0003):
 - `uv run pre-commit run --all-files` passes on a clean checkout.
 - No build or configuration file references Poetry (history in the CHANGELOG and
   ADRs may).
-- (0.8.0) `uv run pytest` passes and reports coverage for `encrypted_model_fields`;
+- `uv run pytest` passes and reports coverage for `encrypted_model_fields`;
   `uv run python manage.py test` also passes.
 - (0.8.0) The full test suite passes against PostgreSQL and MySQL (locally in
   containers and in CI).

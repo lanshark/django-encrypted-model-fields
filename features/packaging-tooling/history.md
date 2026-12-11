@@ -328,6 +328,50 @@ Verification:
 
 - Documentation only; no code changed.
 
+### 2026-12-10 - 0.8.x step 1: pytest
+
+Prompt:
+
+> Commit, start step 1.
+
+Intent:
+
+- Add pytest, pytest-django, and pytest-cov to the dev group and configure them in
+  `pyproject.toml`; existing tests run unchanged and `manage.py test` keeps working.
+- Move coverage configuration into `pyproject.toml` and remove the broken
+  `.coveragerc`.
+- After the step is committed, set the workflow's test command to `uv run pytest`
+  with `copier update` (needs a clean tree).
+
+Affected documents:
+
+- `features/packaging-tooling/feature.md`
+- `docs/architecture.md` (Conventions)
+- `docs/ai/workflow.md` (Validation, via `copier update`)
+
+Implementation summary:
+
+- `pyproject.toml`: dev group adds `pytest>=8`, `pytest-cov>=6`, `pytest-django>=4.9`.
+  `[tool.pytest.ini_options]` sets `DJANGO_SETTINGS_MODULE = "testapp.settings"`,
+  collects `tests.py` and `test_*.py`, and runs with
+  `--cov --cov-report=term-missing`. `[tool.coverage.run]` measures
+  `encrypted_model_fields` with branch coverage; empty files are skipped in reports.
+- Removed `.coveragerc` (it pointed at `encrypted_fields/*` and a plugin that is no
+  longer installed). `uv.lock` updated.
+- `docs/architecture.md` Tests convention and the pytest acceptance criterion in
+  `feature.md` updated.
+- Pending after review: commit, then `copier update` for `test_cmd = "uv run pytest"`.
+
+Verification:
+
+- `uv run pytest`: 44 passed (plus 7 subtests) on Python 3.15 / Django 6.1.4; coverage
+  93% overall, `fields.py` 96%. `generate_encryption_key.py` shows 0% because its
+  test runs it in a subprocess, which coverage does not follow.
+- `uv run python manage.py test`: 44 tests pass.
+- Lowest-direct on Python 3.10 (pytest 8.0.0, pytest-django 4.9.0, pytest-cov 6.0.0,
+  Django 5.2): 44 passed.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.
