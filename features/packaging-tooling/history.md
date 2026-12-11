@@ -753,11 +753,32 @@ Affected documents:
 
 Implementation summary:
 
-- Pending.
+- Commit 1, code of conduct: `CODE_OF_CONDUCT.md` is the Contributor Covenant 2.1
+  text downloaded from contributor-covenant.org, with `[INSERT CONTACT METHOD]`
+  replaced by the maintainer's email address. Linked from `CONTRIBUTING.md` and the
+  README Development section; CHANGELOG "Unreleased", architecture layout and
+  Decided Changes, and `feature.md` requirement and community-profile criterion
+  updated.
+- Commit 2, issue #5: `.github/workflows/pre-commit-autoupdate.yml` (Mondays 06:00
+  UTC and `workflow_dispatch`; `contents: read`; skipped outside `lanshark`'s
+  repository). Steps: checkout (no persisted credentials), setup-uv,
+  `uv sync --locked`, `uv run --no-sync pre-commit autoupdate`, then
+  `peter-evans/create-pull-request` v8.1.3 (pinned SHA) with `AUTOUPDATE_PAT`,
+  `add-paths: .pre-commit-config.yaml`, branch `update/pre-commit-autoupdate`,
+  `delete-branch: true`. Unlike django-copier's: weekly instead of nightly, no
+  action-pin script (Dependabot), actions pinned to SHAs, and no labels (the
+  repository has no dependencies label).
+- README "Automated updates" section (Dependabot, the autoupdate workflow, and how
+  to create `AUTOUPDATE_PAT`); CHANGELOG, architecture, and `feature.md` updated.
 
 Verification:
 
-- Pending.
+- `actionlint`: no problems; every `uses:` in `.github/workflows/` pinned to a SHA.
+- `pre-commit autoupdate` run on a copy of `.pre-commit-config.yaml`: all three hook
+  repositories already up to date, so the first run will open no pull request.
+- Not run on GitHub yet: the workflow can be started by hand once it is on `main`,
+  and it needs the `AUTOUPDATE_PAT` secret.
+- `uv run pre-commit run --all-files`: all hooks pass.
 
 ## Consolidated Implementation Notes
 

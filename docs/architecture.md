@@ -105,6 +105,7 @@ Fernet decrypt → wrapped field's `to_python` → Python value.
 ├── .git-blame-ignore-revs   # formatting commits skipped by git blame
 ├── .github/workflows/ci.yml # lint, SQLite matrix, lowest versions, PostgreSQL, MySQL
 ├── .github/workflows/publish.yml # on release: check tag, build, test wheel, upload
+├── .github/workflows/pre-commit-autoupdate.yml # weekly hook bumps via a PR
 ├── .github/dependabot.yml   # weekly updates for actions and uv dependencies
 ├── .github/ISSUE_TEMPLATE/  # bug, feature, docs, question forms; contact links
 ├── .github/pull_request_template.md
@@ -145,9 +146,10 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
 - **PyPI attestations** (1.0.0, issue #4). The publish workflow uploads with
   `pypa/gh-action-pypi-publish`, which attaches PEP 740 attestations. See
   `docs/adr/0004-pypi-attestations-with-pypa-publish-action.md`.
-- **Pre-commit autoupdate** (1.0.0, issue #5). A scheduled workflow runs
-  `pre-commit autoupdate` and opens a pull request with the changes, using a
-  repository-scoped personal access token (`AUTOUPDATE_PAT`) so CI runs on it.
+- **Pre-commit autoupdate** (done for 1.0.0, issue #5, 2026-12-11).
+  `.github/workflows/pre-commit-autoupdate.yml`, Mondays and on demand. A scheduled
+  workflow runs `pre-commit autoupdate` and opens a pull request with the changes, using
+  a repository-scoped personal access token (`AUTOUPDATE_PAT`) so CI runs on it.
   Dependabot keeps updating GitHub Actions; the workflow does not touch them.
 - **Contributor documents** (done for 1.0.0, issue #6, 2026-12-11). `CONTRIBUTING.md`,
   `SECURITY.md` (private reports through GitHub's vulnerability reporting),

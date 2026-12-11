@@ -11,8 +11,8 @@ users get correct metadata on PyPI.
 Packaging and Tooling (0.7.0): implemented and released on GitHub as `0.7.0` on
 2026-12-10 (not published to PyPI). Testing and CI (0.8.0): implemented and passing
 on GitHub. Publishing (0.8.0): implemented; 0.8.0 was published to PyPI on
-2026-12-11. Repository and release tooling (1.0.0): issue #6
-implemented; #4 and #5 proposed. Criteria marked
+2026-12-11. Repository and release tooling (1.0.0): issues #5
+and #6 implemented; #4 proposed. Criteria marked
 "(1.0.0)" are not met yet. See `docs/vision.md`, Release Path.
 
 State before 0.7.0: Poetry (`poetry-core`) build with `[tool.poetry]` metadata,
@@ -101,13 +101,15 @@ Repository and release tooling (1.0.0, proposed; issues #4–#6):
   pinned to a commit SHA, in the `pypi` environment with `id-token: write`; PEP 740
   attestations are uploaded with each release (ADR 0004). Building, the tag check,
   and the wheel test stay on uv.
-- (1.0.0) `.github/workflows/pre-commit-autoupdate.yml`, modeled on
-  `lanshark/django-copier`: weekly and on demand, runs `pre-commit autoupdate` and,
-  if `.pre-commit-config.yaml` changed, opens or updates a pull request on a fixed
-  branch with `peter-evans/create-pull-request`, using the `AUTOUPDATE_PAT` secret
-  (repository-scoped token with Contents and Pull requests read/write, created by
-  the maintainer). It runs only in `lanshark`'s repository, not in forks. Actions are
-  pinned to commit SHAs; GitHub Actions versions are left to Dependabot.
+- `.github/workflows/pre-commit-autoupdate.yml`, modeled on `lanshark/django-copier`:
+  weekly (Mondays 06:00 UTC) and on demand, runs `pre-commit autoupdate` and, if
+  `.pre-commit-config.yaml` changed, opens or updates a pull request on a fixed branch
+  with `peter-evans/create-pull-request`, using the `AUTOUPDATE_PAT` secret
+  (repository-scoped token with Contents and Pull requests read/write, created by the
+  maintainer). It runs only in `lanshark`'s repository, not in forks. Actions are pinned
+  to commit SHAs; GitHub Actions versions are left to Dependabot. It runs the project's
+  locked pre-commit (`uv sync --locked`), and only `.pre-commit-config.yaml` is
+  committed. The branch is deleted when there is nothing to update.
 - `CONTRIBUTING.md`, `SECURITY.md`, and `.github/ISSUE_TEMPLATE/` (bug report,
   feature request, documentation, question, and `config.yml`), and a pull request
   template, adapted from `lanshark/django-copier` to this package (uv, pytest, the
