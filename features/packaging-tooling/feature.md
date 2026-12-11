@@ -10,7 +10,8 @@ users get correct metadata on PyPI.
 
 Packaging and Tooling (0.7.0): implemented and released on GitHub as `0.7.0` on
 2026-12-10 (not published to PyPI). Testing and CI (0.8.0): implemented and passing
-on GitHub. Publishing (0.8.0): implemented, not yet run. Criteria marked "(0.8.0)"
+on GitHub. Publishing (0.8.0): implemented, not yet run. Version 0.8.0 prepared on
+2026-12-11. Criteria marked "(0.8.0)"
 are not met yet. See `docs/vision.md`, Release Path.
 
 State before 0.7.0: Poetry (`poetry-core`) build with `[tool.poetry]` metadata,

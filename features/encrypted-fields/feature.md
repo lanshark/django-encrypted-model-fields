@@ -8,7 +8,8 @@ protected at rest while models are used like ordinary Django models.
 
 ## Status
 
-Implemented, including the Tier 1 changes for 0.7.0 (steps 5–8, 2026-12-10; see
+Implemented, including the Tier 1 changes for 0.7.0 (steps 5–8, 2026-12-10) and,
+for 0.8.0, the PostgreSQL integer save fix and fixed integer ranges (see
 `docs/vision.md`, Release Path). Requirements marked "(Planned)" describe behavior the
 code does not have yet.
 

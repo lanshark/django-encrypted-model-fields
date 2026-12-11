@@ -1,6 +1,9 @@
 # django-encrypted-model-field Changelog
 
-- Unreleased (0.8.0)
+- 0.8.0 - CI on SQLite, PostgreSQL, and MySQL; PyPI publishing
+  - Upgrading from PyPI: 0.7.0 was released on GitHub only, so this is
+    the first PyPI release since 0.6.5. Read the 0.7.0 breaking changes
+    below before upgrading.
   - Changes:
     - Encrypted integer fields validate against Django's standard range
       for their type on every database (for example -32768 to 32767 for
@@ -13,6 +16,18 @@
     - Saving an encrypted integer field on PostgreSQL with psycopg 3 no
       longer raises `KeyError: 'TextField'`. Stored values are unchanged
       on every database.
+  - Packaging and development:
+    - GitHub Actions CI runs pre-commit and the tests on every supported
+      Python and Django combination (SQLite), on the lowest supported
+      versions, and on PostgreSQL 14 and 18 and MySQL 8.0 and 8.4.
+    - Releases are published to PyPI from GitHub releases with trusted
+      publishing, after maintainer approval; the built wheel is tested
+      before upload.
+    - Tests run with pytest, pytest-django, and pytest-cov. The test app
+      can use PostgreSQL or MySQL (`DB_BACKEND`, with the `postgres` and
+      `mysql` dependency groups).
+    - Dependabot proposes updates for GitHub Actions and dependencies.
+    - Removed `tox.ini` and the broken `.coveragerc`.
 
 - 0.7.0 - Correctness fixes, fail-loud behavior, modern packaging
   - Breaking changes:

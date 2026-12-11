@@ -558,6 +558,39 @@ Verification:
   and GitHub setup.
 - `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
 
+### 2026-12-11 - 0.8.x step 6: prepare release 0.8.0
+
+Prompt:
+
+> Commit, start step 6.
+
+Intent:
+
+- Set the version to 0.8.0, turn the CHANGELOG "Unreleased" entry into the 0.8.0
+  entry, and update the status in the vision and feature documents.
+
+Affected documents:
+
+- `CHANGELOG.md`, `docs/vision.md`, `features/packaging-tooling/feature.md`,
+  `features/encrypted-fields/feature.md`
+
+Implementation summary:
+
+- `uv version 0.8.0`: `pyproject.toml` and `uv.lock` set to 0.8.0.
+- `CHANGELOG.md`: "Unreleased (0.8.0)" became "0.8.0 - CI on SQLite, PostgreSQL, and
+  MySQL; PyPI publishing", with an "Upgrading from PyPI" note (PyPI's latest release
+  is 0.6.5, so PyPI users get 0.7.0's breaking changes with 0.8.0) and a "Packaging
+  and development" section.
+- Status lines in `docs/vision.md` and both features' `feature.md`.
+
+Verification:
+
+- `encrypted_model_fields.__version__` is 0.8.0 after `uv sync`.
+- `uv run pytest`: 48 passed.
+- `uv build`: `django_encrypted_model_fields-0.8.0` wheel and sdist; the wheel has the
+  management command and the license, the sdist has `CHANGELOG.md`.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.
