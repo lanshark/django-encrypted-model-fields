@@ -808,6 +808,25 @@ Verification:
 - PostgreSQL and MySQL: see the next entry's verification.
 - `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
 
+### 2026-12-11 - Key rotation command: database verification
+
+Prompt:
+
+> (Continuing the approved plan, "run all steps".)
+
+Implementation summary:
+
+- None; verification of steps 1–3 on the other databases.
+
+Verification:
+
+- PostgreSQL 14 (Python 3.10, Django 5.2) and 18 (Python 3.15, Django 6.1): 104 passed
+  each.
+- MySQL 8.0 (Python 3.10, Django 5.2) and 8.4 (Python 3.14, Django 6.1), in podman
+  containers: 104 passed each.
+- The only warning is Django 5.2's `forms.URLField` notice (see the new field types,
+  step 1).
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.
