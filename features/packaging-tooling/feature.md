@@ -10,9 +10,9 @@ users get correct metadata on PyPI.
 
 Packaging and Tooling (0.7.0): implemented and released on GitHub as `0.7.0` on
 2026-12-10 (not published to PyPI). Testing and CI (0.8.0): implemented and passing
-on GitHub. Publishing (0.8.0): implemented, not yet run. Version 0.8.0 prepared on
-2026-12-11. Criteria marked "(0.8.0)"
-are not met yet. See `docs/vision.md`, Release Path.
+on GitHub. Publishing (0.8.0): implemented; 0.8.0 was published to PyPI on
+2026-12-11. Repository and release tooling (1.0.0): proposed. Criteria marked
+"(1.0.0)" are not met yet. See `docs/vision.md`, Release Path.
 
 State before 0.7.0: Poetry (`poetry-core`) build with `[tool.poetry]` metadata,
 `poetry.lock`, the version duplicated in `pyproject.toml` and
@@ -94,6 +94,27 @@ Publishing (0.8.0; see ADR 0003):
 - The upload job waits for the maintainer's approval (environment protection rule).
 - A manual run (`workflow_dispatch`) builds and tests only; it never uploads.
 
+Repository and release tooling (1.0.0, proposed; issues #4–#6):
+
+- (1.0.0) The publish workflow's upload step uses `pypa/gh-action-pypi-publish`,
+  pinned to a commit SHA, in the `pypi` environment with `id-token: write`; PEP 740
+  attestations are uploaded with each release (ADR 0004). Building, the tag check,
+  and the wheel test stay on uv.
+- (1.0.0) `.github/workflows/pre-commit-autoupdate.yml`, modeled on
+  `lanshark/django-copier`: weekly and on demand, runs `pre-commit autoupdate` and,
+  if `.pre-commit-config.yaml` changed, opens or updates a pull request on a fixed
+  branch with `peter-evans/create-pull-request`, using the `AUTOUPDATE_PAT` secret
+  (repository-scoped token with Contents and Pull requests read/write, created by
+  the maintainer). It runs only in `lanshark`'s repository, not in forks. Actions are
+  pinned to commit SHAs; GitHub Actions versions are left to Dependabot.
+- (1.0.0) `CONTRIBUTING.md`, `SECURITY.md`, and `.github/ISSUE_TEMPLATE/` (bug
+  report, feature request, documentation, question, and `config.yml`), and a pull
+  request template, adapted from `lanshark/django-copier` to this package (uv, pytest,
+  the `DB_BACKEND` test databases, pre-commit, the document-first workflow).
+  `SECURITY.md` asks for private reports and states which versions get fixes.
+- (1.0.0) `LICENSE` keeps the MIT text and both copyright notices (2015
+  FounderTherapy; LANshark Consulting Group, LLC, years extended to 2017-2026).
+
 ## Acceptance Criteria
 
 - `uv build` succeeds and produces a wheel and sdist versioned from `pyproject.toml`.
@@ -108,13 +129,20 @@ Publishing (0.8.0; see ADR 0003):
 - `uv run pytest` passes and reports coverage for `encrypted_model_fields`;
   `uv run python manage.py test` also passes.
 - The full test suite passes against PostgreSQL and MySQL locally in containers
-  (PostgreSQL 14 and 17; MySQL 8.0 and 8.4). (0.8.0) It also passes in CI.
+  (PostgreSQL 14 and 17; MySQL 8.0 and 8.4) and in CI.
 - `actionlint` reports no problems in `.github/workflows/`, and every `uses:`
   reference is pinned to a 40-character commit SHA.
-- (0.8.0) All CI jobs pass on the pull request that introduces them.
+- All CI jobs pass on the pull request that introduces them.
 - The publish workflow's build-and-test job passes when run locally step by step
   (tests import the package from the installed wheel), and a mismatched tag fails the
-  version check. (0.8.0) The upload job is verified on the first real release.
+  version check. The upload job published 0.8.0 to PyPI on 2026-12-11, after the
+  maintainer approved the `pypi` environment.
+- (1.0.0) The first release after the switch shows attestations for its wheel and
+  sdist on PyPI (the PyPI JSON API reports provenance for both files).
+- (1.0.0) A manual run of the pre-commit autoupdate workflow either reports no
+  changes or opens a pull request whose CI runs without a manual trigger.
+- (1.0.0) GitHub's community profile for the repository lists the license,
+  contributing guide, security policy, and issue templates.
 
 ## Constraints
 

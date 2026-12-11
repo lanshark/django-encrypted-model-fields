@@ -591,6 +591,56 @@ Verification:
   management command and the license, the sdist has `CHANGELOG.md`.
 - `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
 
+### 2026-12-11 - Plan 1.0.0 repository and release tooling (issues #4, #5, #6)
+
+Prompt:
+
+> I added some issues to the repo. Incorporate them into the 1.0.0 plan.
+
+Issues (all opened by the maintainer):
+
+- #4 Add attestations to publish.
+- #5 Add pre-commit autoupdate, modeled on the workflow in `lanshark/django-copier`.
+- #6 Add LICENSE, issue templates, CONTRIBUTING.md, SECURITY.md, based on the ones in
+  `lanshark/django-copier`.
+
+Decisions (maintainer, 2026-12-11):
+
+- #5: update pre-commit hooks only (Dependabot keeps updating GitHub Actions), and
+  open the PR with a personal access token (`AUTOUPDATE_PAT`) so CI runs on it.
+- #4: switch the upload step to `pypa/gh-action-pypi-publish`, which creates PEP 740
+  attestations with trusted publishing; build and test stay on uv. Recorded in ADR
+  0004.
+- #6: keep the existing MIT LICENSE with both copyright holders and extend LANshark's
+  years to 2026; add issue templates, CONTRIBUTING.md, and SECURITY.md adapted from
+  django-copier.
+
+Affected documents:
+
+- `docs/vision.md` (Release Path), `docs/architecture.md` (Decided Changes)
+- `features/packaging-tooling/feature.md`
+- `docs/adr/0004-pypi-attestations-with-pypa-publish-action.md` (new),
+  `docs/adr/0003-github-actions-ci-and-trusted-publishing.md` (Status only)
+
+Implementation summary:
+
+- Documentation only (plan); no code or workflow changes.
+- `docs/vision.md`: 1.0.0 Release Path lists the tooling items with issue numbers;
+  0.8.x notes that 0.8.0 was released on GitHub and PyPI.
+- `docs/architecture.md`: Decided Changes for attestations, pre-commit autoupdate,
+  and contributor documents.
+- `features/packaging-tooling/feature.md`: "Repository and release tooling (1.0.0)"
+  requirements, three acceptance criteria, and status (0.8.0 criteria now met).
+- ADR 0004 (accepted); ADR 0003's Status notes that its upload step is superseded.
+
+Verification:
+
+- Reference files read from `lanshark/django-copier` (public): the
+  `pre-commit-autoupdate.yml` workflow (nightly; also updates action pins with a
+  script; opens its PR with `AUTOUPDATE_PAT`), `SECURITY.md`, `CONTRIBUTING.md`,
+  `LICENSE`, and the `.github/ISSUE_TEMPLATE/` file list.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

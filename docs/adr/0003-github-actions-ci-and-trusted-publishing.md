@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted
+Accepted. The upload step (`uv publish`) is superseded by
+`docs/adr/0004-pypi-attestations-with-pypa-publish-action.md`.
 
 ## Date
 
