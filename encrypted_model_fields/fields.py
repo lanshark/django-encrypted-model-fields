@@ -187,7 +187,10 @@ class EncryptedMixin:
         return self.to_python(value)
 
     def get_db_prep_save(self, value, connection):
-        value = super().get_db_prep_save(value, connection)
+        # The column is text, so skip the wrapped field's database adaptation
+        # (get_db_prep_value): on PostgreSQL with psycopg 3, integer adaptation fails
+        # for internal type "TextField". Prepare the Python value, then encrypt it.
+        value = self.get_prep_value(value)
 
         if value is None:
             return value

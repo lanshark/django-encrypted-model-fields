@@ -1,5 +1,11 @@
 # django-encrypted-model-field Changelog
 
+- Unreleased (0.8.0)
+  - Fixes:
+    - Saving an encrypted integer field on PostgreSQL with psycopg 3 no
+      longer raises `KeyError: 'TextField'`. Stored values are unchanged
+      on every database.
+
 - 0.7.0 - Correctness fixes, fail-loud behavior, modern packaging
   - Breaking changes:
     - Require Python 3.10+ and Django 5.2+ (`Django>=5.2,<7`) and

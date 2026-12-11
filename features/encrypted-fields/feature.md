@@ -25,6 +25,10 @@ Field types:
 - Every encrypted column is a text column (`get_internal_type()` returns
   `"TextField"`). `max_length` applies to validation only and is not written to
   migrations.
+- Saving prepares the plain value with the wrapped field's `get_prep_value` and
+  encrypts its string form. Database-specific adaptation for the wrapped field's
+  column type (for example `adapt_integerfield_value`) is not applied, because the
+  column is text. This works on SQLite, PostgreSQL (psycopg 3), and MySQL.
 - Integer fields validate against the integer range for their type. (Planned, 0.8.0)
   The range comes from a fixed table per field type (the limits Django uses for
   integer columns) instead of the default database connection, so it is correct in
@@ -76,6 +80,8 @@ Queries:
 
 - Every field type in `testapp.models.TestModel` round-trips its value, including
   `None`, Unicode text, and integer range limits.
+- Every field type in `testapp.models.TestModel` saves and round-trips on PostgreSQL
+  with psycopg 3 and on MySQL, as well as SQLite.
 - (0.8.0) Each encrypted integer field rejects a value one past its type's minimum
   and maximum in model validation, and accepts the limits themselves, without calling
   `connection.ops.integer_field_range`.

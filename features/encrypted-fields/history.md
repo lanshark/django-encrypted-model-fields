@@ -370,6 +370,52 @@ Verification:
 
 - Documentation only; no code changed.
 
+### 2026-12-10 - Fix saving encrypted integer fields on PostgreSQL
+
+Prompt:
+
+> Commit, fix the bug.
+
+Intent:
+
+- Running the suite on PostgreSQL 17 with psycopg 3 (0.8.x step 2) showed that saving
+  any encrypted integer field raises `KeyError: 'TextField'`. Django's
+  `IntegerField.get_db_prep_value` calls
+  `connection.ops.adapt_integerfield_value(value, self.get_internal_type())`; the
+  PostgreSQL backend maps internal types to psycopg 3 integer wrappers and has no
+  `"TextField"` entry. Other backends return the value unchanged.
+- Encrypted values are stored as text, so column-type adaptation does not apply.
+  `get_db_prep_save` prepares the plain value with the field's own `get_prep_value`
+  and then encrypts its string form. Stored values are unchanged on every backend.
+
+Affected documents:
+
+- `features/encrypted-fields/feature.md`
+- `CHANGELOG.md`
+
+Implementation summary:
+
+- `EncryptedMixin.get_db_prep_save` calls `self.get_prep_value(value)` instead of
+  `super().get_db_prep_save(value, connection)`, with a comment explaining why.
+  `EncryptedDateTimeField` and `EncryptedBooleanField` already override the method
+  and are unchanged.
+- `feature.md`: requirement describing how values are prepared for saving, and an
+  acceptance criterion for PostgreSQL (psycopg 3) and MySQL.
+- `CHANGELOG.md`: "Unreleased (0.8.0)" entry with the fix.
+- No new test: the existing `test_value`, `test_raw_value`, and `test_rotating_keys`
+  fail on PostgreSQL without the fix, and CI (0.8.x step 3) runs them there.
+
+Verification:
+
+- SQLite: 44 passed (Python 3.15 / Django 6.1.4, and lowest-direct Python 3.10 /
+  Django 5.2).
+- PostgreSQL 17, psycopg 3: 44 passed at both version sets (3 failed before the fix).
+- MySQL 8.4 (Python 3.14 container): 44 passed.
+- Stored plaintext compared with the old code path for every non-datetime,
+  non-boolean field on `TestModel`: identical on SQLite and PostgreSQL, except that
+  the integer fields on PostgreSQL raised `KeyError` before and now save.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.
