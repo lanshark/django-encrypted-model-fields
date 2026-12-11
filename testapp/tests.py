@@ -282,10 +282,13 @@ class TestModelTestCase(TestCase):
 
         inst = models.TestModel()
         # Should be safe to call
-        super(encrypted_model_fields.fields.EncryptedIntegerField, inst._meta.get_field("enc_integer_field")).validators
+        validators = super(
+            encrypted_model_fields.fields.EncryptedIntegerField, inst._meta.get_field("enc_integer_field")
+        ).validators
+        self.assertIsInstance(validators, list)
 
         # should fail due to error
-        with self.assertRaises(Exception):
-            super(
+        with self.assertRaises(KeyError):
+            _ = super(
                 encrypted_model_fields.fields.EncryptedNumberMixin, inst._meta.get_field("enc_integer_field")
             ).validators

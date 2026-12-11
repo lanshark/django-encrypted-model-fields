@@ -35,7 +35,7 @@ def get_crypter():
                 parse_key(configured_keys),
             ]
     except Exception as e:
-        raise ImproperlyConfigured(f"FIELD_ENCRYPTION_KEY defined incorrectly: {str(e)}")
+        raise ImproperlyConfigured(f"FIELD_ENCRYPTION_KEY defined incorrectly: {e}") from e
 
     if len(keys) == 0:
         raise ImproperlyConfigured("No keys defined in setting FIELD_ENCRYPTION_KEY")

@@ -143,6 +143,50 @@ Verification:
 - ruff 0.17 also formats Python code blocks in Markdown files; none currently need
   changes.
 
+### 2026-12-10 - Step 4: apply formatting and lint fixes
+
+Prompt:
+
+> Commit, start step 4.
+
+Intent:
+
+- Apply `pre-commit run --all-files` (ruff format, ruff autofixes, file checks) as
+  one mechanical commit, listed in `.git-blame-ignore-revs`.
+- Fix the five findings ruff cannot fix automatically in a separate, reviewable
+  commit.
+- Then update the workflow's validation commands with `copier update`.
+
+Affected documents:
+
+- `features/packaging-tooling/history.md`
+- `docs/ai/workflow.md` (Validation, via `copier update`)
+
+Implementation summary:
+
+- Mechanical commit (`pre-commit run --all-files`): ruff formatted 8 Python files
+  (double quotes, wrapping, blank lines) and applied 14 autofixes (import sorting,
+  `super()` without arguments, `u""` prefixes and `object` base removed, unused
+  `django.contrib.admin` import removed from `testapp/admin.py`);
+  end-of-file-fixer removed a trailing blank line from `LICENSE`.
+- Hand-fix commit:
+  - `fields.py`: `get_crypter` chains the original error
+    (`raise ImproperlyConfigured(...) from e`, B904).
+  - `testapp/models.py`: `TestModel.__str__` (DJ008).
+  - `testapp/tests.py` (`test_integer_field_validators`): the "safe to call"
+    access now asserts the result is a list, and the failing access expects
+    `KeyError` (the error the mocked range lookup raises) instead of any
+    `Exception` (B018 ×2, B017).
+- Mechanical commit `d01f76e` is listed in `.git-blame-ignore-revs`.
+- Pending: `copier update` for the validation commands (next commit).
+
+Verification:
+
+- After the mechanical changes alone: 13 tests pass.
+- After the hand fixes: 13 tests pass on Python 3.15 / Django 6.1.4 and on
+  Python 3.10 / Django 5.2 / cryptography 42.0.0 (lowest-direct); every
+  pre-commit hook passes on all files.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.
