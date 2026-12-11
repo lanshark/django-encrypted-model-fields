@@ -11,8 +11,8 @@ users get correct metadata on PyPI.
 Packaging and Tooling (0.7.0): implemented and released on GitHub as `0.7.0` on
 2026-12-10 (not published to PyPI). Testing and CI (0.8.0): implemented and passing
 on GitHub. Publishing (0.8.0): implemented; 0.8.0 was published to PyPI on
-2026-12-11. Repository and release tooling (1.0.0): issues #5
-and #6 implemented; #4 proposed. Criteria marked
+2026-12-11. Repository and release tooling (1.0.0): issues #4,
+#5, and #6 implemented. Criteria marked
 "(1.0.0)" are not met yet. See `docs/vision.md`, Release Path.
 
 State before 0.7.0: Poetry (`poetry-core`) build with `[tool.poetry]` metadata,
@@ -90,17 +90,19 @@ Publishing (0.8.0; see ADR 0003):
   that the release tag equals the package version (`uv version --short`; tags have no
   `v` prefix), builds with `uv build`, installs the built wheel into a clean
   environment outside the checkout and runs the tests against it, then, in a
-  separate job in the protected `pypi` environment, uploads with
-  `uv publish --trusted-publishing always` (`id-token: write`, no stored token).
+  separate job in the protected `pypi` environment, uploads with trusted publishing
+  (`id-token: write`, no stored token). The upload used `uv publish` for 0.8.0 and
+  uses `pypa/gh-action-pypi-publish` from 1.0.0 (see below).
 - The upload job waits for the maintainer's approval (environment protection rule).
 - A manual run (`workflow_dispatch`) builds and tests only; it never uploads.
 
-Repository and release tooling (1.0.0, proposed; issues #4–#6):
+Repository and release tooling (1.0.0; issues #4–#6):
 
-- (1.0.0) The publish workflow's upload step uses `pypa/gh-action-pypi-publish`,
-  pinned to a commit SHA, in the `pypi` environment with `id-token: write`; PEP 740
-  attestations are uploaded with each release (ADR 0004). Building, the tag check,
-  and the wheel test stay on uv.
+- The publish workflow's upload step uses `pypa/gh-action-pypi-publish` (v1.14.3,
+  pinned to a commit SHA), in the `pypi` environment with `id-token: write`; it
+  checks the distribution metadata and uploads PEP 740 attestations (on by default)
+  with each release (ADR 0004). Building, the tag check, and the wheel test stay on
+  uv.
 - `.github/workflows/pre-commit-autoupdate.yml`, modeled on `lanshark/django-copier`:
   weekly (Mondays 06:00 UTC) and on demand, runs `pre-commit autoupdate` and, if
   `.pre-commit-config.yaml` changed, opens or updates a pull request on a fixed branch

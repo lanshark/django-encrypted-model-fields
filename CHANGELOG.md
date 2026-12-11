@@ -9,6 +9,9 @@
     - Add a code of conduct (Contributor Covenant 2.1).
     - A weekly workflow opens a pull request when a pre-commit hook has a
       new release.
+    - Releases on PyPI carry attestations (signed provenance linking each
+      file to this repository's publish workflow). The upload now uses the
+      PyPA publish action instead of `uv publish`.
 
 - 0.8.0 - CI on SQLite, PostgreSQL, and MySQL; PyPI publishing
   - Upgrading from PyPI: 0.7.0 was released on GitHub only, so this is

@@ -143,7 +143,8 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
 - **Key rotation command.** A management command re-encrypts every encrypted field
   with the newest key via `MultiFernet.rotate()`, in batches.
 - **New field types.** Decimal, Float, JSON, UUID, URL, Time, PositiveBigInteger.
-- **PyPI attestations** (1.0.0, issue #4). The publish workflow uploads with
+- **PyPI attestations** (done for 1.0.0, issue #4, 2026-12-11). The publish workflow
+  uploads with
   `pypa/gh-action-pypi-publish`, which attaches PEP 740 attestations. See
   `docs/adr/0004-pypi-attestations-with-pypa-publish-action.md`.
 - **Pre-commit autoupdate** (done for 1.0.0, issue #5, 2026-12-11).

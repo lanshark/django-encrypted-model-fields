@@ -780,6 +780,46 @@ Verification:
   and it needs the `AUTOUPDATE_PAT` secret.
 - `uv run pre-commit run --all-files`: all hooks pass.
 
+### 2026-12-11 - Issue #4: PyPI attestations
+
+Prompt:
+
+> Start work on issue #4.
+
+Intent:
+
+- Implement ADR 0004: replace `uv publish` in the publish workflow's upload job with
+  `pypa/gh-action-pypi-publish`, pinned to a commit SHA, so each release uploads PEP
+  740 attestations with trusted publishing. Building, the tag check, and the wheel
+  test stay on uv. The PyPI trusted publisher and the `pypi` environment are
+  unchanged.
+
+Affected documents:
+
+- `features/packaging-tooling/feature.md`, `docs/architecture.md`, `README.md`,
+  `CHANGELOG.md`
+
+Implementation summary:
+
+- `.github/workflows/publish.yml`: in the `publish` job, the `setup-uv` and
+  `uv publish --trusted-publishing always` steps are replaced by
+  `pypa/gh-action-pypi-publish` v1.14.3, pinned to
+  `7245906fb61fa33a13554f9d5fb856fe61758086`, with default inputs (`packages-dir:
+  dist`, `attestations: true`, `verify-metadata: true`). The `build` job is unchanged.
+  Header comment mentions attestations.
+- `feature.md` publishing requirements and status; `docs/architecture.md` Decided
+  Changes; README Releasing; CHANGELOG "Unreleased".
+
+Verification:
+
+- `actionlint`: no problems; every `uses:` pinned to a SHA.
+- The action's inputs and defaults read from its `action.yml` at v1.14.3.
+- `uv build` then `twine check --strict` on the wheel and sdist (the check the action
+  runs before uploading): both pass.
+- Not run end to end: the upload, and attestations appearing on PyPI, are verified on
+  the next release (the "(1.0.0)" acceptance criterion stays open until then).
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.
