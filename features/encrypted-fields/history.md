@@ -503,6 +503,49 @@ Verification:
 - The three in-page links match existing README headings.
 - `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
 
+### 2026-12-11 - New field types: plan and step 0
+
+Prompt:
+
+> Start work on the new field types. (Plan approved step by step: step 0 documents,
+> step 1 adds Decimal, Float, UUID, URL, Time, and PositiveBigInteger, step 2 adds
+> JSON. Decimal values are rounded to `decimal_places` on save; JSON is stored as
+> `json.dumps` text with the field's encoder and decoder.)
+
+Intent:
+
+- Add `EncryptedDecimalField`, `EncryptedFloatField`, `EncryptedUUIDField`,
+  `EncryptedURLField`, `EncryptedTimeField`, `EncryptedPositiveBigIntegerField`, and
+  `EncryptedJSONField` for 1.0.0.
+- Prototype (scratch script, no package change): the first six round-trip through
+  the existing `EncryptedMixin` save path (`str(get_prep_value(value))`) and load
+  path (`to_python(text)`). JSON does not: `str()` writes the Python repr
+  (`{'a': None, ...}`) and loading returns the text.
+
+Affected documents:
+
+- `features/encrypted-fields/feature.md`
+- `features/encrypted-fields/adr/0004-store-decimal-and-json-values.md` (new)
+- `docs/architecture.md` (`docs/vision.md` already lists the types for 1.0.0)
+
+Implementation summary:
+
+- Step 0 (documentation only): `feature.md` "New field types (Planned, 1.0.0)"
+  requirements and four "(1.0.0)" acceptance criteria; feature ADR 0004 (Decimal
+  rounded with `format_number`; JSON stored as `json.dumps` text with the field's
+  encoder and decoder, `None` as SQL NULL, no top-level JSON `null`, JSON support
+  check skipped); `docs/architecture.md` Decided Changes entry.
+
+Verification:
+
+- Checked in Django 6.1's source: `BaseDatabaseOperations.adapt_decimalfield_value`
+  returns the value unchanged (rounding happens in the column or the SQLite
+  converter); `format_number(Decimal("1.5"), 5, 2)` gives `"1.50"` and
+  `format_number(Decimal("999.999"), 5, 2)` raises `InvalidOperation`;
+  `JSONField.get_db_prep_save` stores `None` as SQL NULL; PostgreSQL's
+  `adapt_json_value` returns psycopg `Jsonb`.
+- Documentation only; `uv run pre-commit run --all-files` passes.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

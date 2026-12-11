@@ -36,6 +36,30 @@ Field types:
   32767), instead of a database connection. It is the same on every backend and
   correct in multi-database projects. Validators given to the field are kept.
 
+New field types (Planned, 1.0.0; see `adr/0004-store-decimal-and-json-values.md`):
+
+- (Planned) `EncryptedDecimalField`, `EncryptedFloatField`, `EncryptedUUIDField`,
+  `EncryptedURLField`, `EncryptedTimeField`, and `EncryptedPositiveBigIntegerField`
+  wrap the matching Django fields and store the string form of the prepared value:
+  decimal text, `repr`-exact float text (including `inf`, `-inf`, and `nan`),
+  hyphenated UUID text, the URL, ISO 8601 time text with microseconds, and integer
+  digits.
+- (Planned) `EncryptedDecimalField` formats the value with Django's
+  `format_number(value, max_digits, decimal_places)` on save, so a loaded value
+  equals what a plain `DecimalField` returns (for example `Decimal("1.5")` with
+  `decimal_places=2` loads as `Decimal("1.50")`). A value that needs more than
+  `max_digits` digits after rounding raises `decimal.InvalidOperation` on save; model
+  validation reports it first.
+- (Planned) `EncryptedPositiveBigIntegerField` validates against the fixed range for
+  `PositiveBigIntegerField` (0 to 9223372036854775807), like the other integer
+  fields.
+- (Planned) `EncryptedJSONField` stores `json.dumps(value, cls=encoder)` and loads
+  with `json.loads(text, cls=decoder)`, using the field's `encoder` and `decoder`
+  arguments. Python `None` is stored as SQL NULL; JSON `null` inside a document is
+  kept. Key and path lookups (`data__key`, `data__has_key`, `data__contains`) raise
+  `FieldError` like every other lookup on an encrypted field. The field does not
+  require database JSON support, because its column is text.
+
 Keys:
 
 - `FIELD_ENCRYPTION_KEY` is a urlsafe-base64 Fernet key, or a list or tuple of keys.
@@ -104,6 +128,17 @@ Queries:
   `filter(enc_char_field__isnull=True)` works.
 - A model with `EncryptedCharField(unique=True)` produces warning
   `encrypted_model_fields.W001` from `manage.py check`.
+- (1.0.0) Each new field type round-trips its edge values on SQLite, PostgreSQL, and
+  MySQL: Decimal at `max_digits`, Float `0.1 + 0.2`, `inf`, `-inf`, and `nan`, a UUID,
+  a URL with a query string, a time with microseconds, `PositiveBigIntegerField` at
+  its maximum, and JSON documents (objects, arrays, strings, numbers, booleans,
+  nested `null`, Unicode). Their stored values start with `gAAAAA`.
+- (1.0.0) `EncryptedDecimalField(max_digits=5, decimal_places=2)` loads `1.5` as
+  `Decimal("1.50")`, and model validation rejects `1234.5`.
+- (1.0.0) `EncryptedJSONField(encoder=DjangoJSONEncoder)` saves a `Decimal` and a
+  `datetime`; a custom decoder is used when loading.
+- (1.0.0) `filter(enc_json_field__key="x")` and `filter(enc_json_field__has_key="x")`
+  raise `FieldError`; `filter(enc_json_field__isnull=True)` works.
 
 ## Constraints
 

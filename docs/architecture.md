@@ -142,7 +142,10 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
   includes the offset.
 - **Key rotation command.** A management command re-encrypts every encrypted field
   with the newest key via `MultiFernet.rotate()`, in batches.
-- **New field types.** Decimal, Float, JSON, UUID, URL, Time, PositiveBigInteger.
+- **New field types** (1.0.0). Decimal, Float, JSON, UUID, URL, Time,
+  PositiveBigInteger. Decimal values are rounded with Django's `format_number` on
+  save; JSON is stored as `json.dumps` text using the field's encoder and decoder.
+  See `features/encrypted-fields/adr/0004-store-decimal-and-json-values.md`.
 - **PyPI attestations** (done for 1.0.0, issue #4, 2026-12-11). The publish workflow
   uploads with
   `pypa/gh-action-pypi-publish`, which attaches PEP 740 attestations. See
