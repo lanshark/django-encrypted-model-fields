@@ -47,11 +47,11 @@ Saving and loading:
 
 - Saving converts the value with the wrapped field's preparation, then `str()`, then
   encrypts it. `None` is stored as `NULL`.
-- (0.7.0) Values are decrypted only when loaded from the database
+- Values are decrypted only when loaded from the database
   (`from_db_value`). `to_python` performs type conversion only and never decrypts.
-- (0.7.0) A stored value that cannot be decrypted raises
+- A stored value that cannot be decrypted raises
   `encrypted_model_fields.fields.DecryptionError`. See ADR 0001.
-- (0.7.0) With `FIELD_ENCRYPTION_ALLOW_PLAINTEXT = True` (default `False`), a stored
+- With `FIELD_ENCRYPTION_ALLOW_PLAINTEXT = True` (default `False`), a stored
   value that is not a Fernet token is returned as plaintext, so existing unencrypted
   columns can be migrated by loading and re-saving records. A value that is a Fernet
   token but cannot be decrypted still raises.
@@ -81,9 +81,9 @@ Queries:
   re-encrypted with B on save, and is then readable with `[B]` alone.
 - `override_settings(FIELD_ENCRYPTION_KEY=...)` takes effect without manual
   resets, and `import encrypted_model_fields.fields` succeeds with no key configured.
-- (0.7.0) Loading a value encrypted with a key that is no longer configured raises
+- Loading a value encrypted with a key that is no longer configured raises
   `DecryptionError`; with `FIELD_ENCRYPTION_ALLOW_PLAINTEXT = True` it still raises.
-- (0.7.0) With `FIELD_ENCRYPTION_ALLOW_PLAINTEXT = True`, a plaintext stored value is
+- With `FIELD_ENCRYPTION_ALLOW_PLAINTEXT = True`, a plaintext stored value is
   returned unchanged and is encrypted when the record is saved.
 - (0.7.0) Under `TIME_ZONE = "America/New_York"` on SQLite, an aware datetime saved and
   reloaded is equal to the original; a row written by 0.6.x code reads back

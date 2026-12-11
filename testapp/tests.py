@@ -237,14 +237,9 @@ class TestModelTestCase(TestCase):
                 key1,
             ]
         ):
-            # test that loading the instance from the database results in usable data
-            # (since it uses the older key that's still configured)
-            # Note we need to only load the enc_char_field because loading date field types
-            # results in conversion to python dates, which will be raise a ValidationError when
-            # the field can't be properly decoded
-            inst = models.TestModel.objects.only("enc_char_field").get()
-            self.assertNotEqual(inst.enc_char_field, "This is a test string!")
-            self.assertEqual(inst.enc_char_field[:5], "gAAAA")
+            # the data is now encrypted with key2 only, so loading it must fail loudly
+            with self.assertRaises(encrypted_model_fields.fields.DecryptionError):
+                models.TestModel.objects.get()
 
     @mock.patch("django.db.connection.ops.integer_field_range")
     def test_integer_field_validators(self, integer_field_range):

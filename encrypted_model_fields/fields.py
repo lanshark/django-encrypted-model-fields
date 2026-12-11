@@ -1,3 +1,4 @@
+import base64
 import itertools
 
 import cryptography.fernet
@@ -87,22 +88,54 @@ def calc_encrypted_length(n):
     return len(encrypt_str("a" * n))
 
 
+class DecryptionError(Exception):
+    """A stored value could not be decrypted with any configured key.
+
+    Raised when a value is loaded from the database. The stored value is not included
+    in the message.
+    """
+
+
+# A Fernet token is base64 of: version byte 0x80, 8-byte timestamp, 16-byte IV,
+# ciphertext in 16-byte blocks (at least one), and a 32-byte HMAC.
+_FERNET_VERSION = 0x80
+_FERNET_OVERHEAD = 1 + 8 + 16 + 32
+_FERNET_BLOCK = 16
+
+
+def _looks_like_fernet_token(value: str) -> bool:
+    """Return True if value has the structure of a Fernet token (it may still be undecryptable)."""
+    try:
+        data = base64.urlsafe_b64decode(value.encode("ascii"))
+    except (ValueError, UnicodeEncodeError):
+        return False
+    ciphertext_length = len(data) - _FERNET_OVERHEAD
+    return (
+        bool(data)
+        and data[0] == _FERNET_VERSION
+        and ciphertext_length >= _FERNET_BLOCK
+        and ciphertext_length % _FERNET_BLOCK == 0
+    )
+
+
+def _allow_plaintext() -> bool:
+    return bool(getattr(settings, "FIELD_ENCRYPTION_ALLOW_PLAINTEXT", False))
+
+
 class EncryptedMixin:
-    def to_python(self, value):
+    def from_db_value(self, value, expression, connection):
         if value is None:
             return value
-
-        if isinstance(value, (bytes, str)):
-            if isinstance(value, bytes):
-                value = value.decode("utf-8")
-            try:
-                value = decrypt_str(value)
-            except cryptography.fernet.InvalidToken:
-                pass
-
-        return super().to_python(value)
-
-    def from_db_value(self, value, *args, **kwargs):
+        if isinstance(value, bytes):
+            value = value.decode("utf-8")
+        try:
+            value = decrypt_str(value)
+        except cryptography.fernet.InvalidToken as e:
+            # Never pass a token through: re-saving it would encrypt ciphertext.
+            if not _allow_plaintext() or _looks_like_fernet_token(value):
+                raise DecryptionError(
+                    f"Could not decrypt {self.model._meta.label}.{self.name} with the configured FIELD_ENCRYPTION_KEY."
+                ) from e
         return self.to_python(value)
 
     def get_db_prep_save(self, value, connection):

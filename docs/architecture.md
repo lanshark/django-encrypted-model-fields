@@ -15,8 +15,8 @@ not directly observed.
   behavior, and Python types come from the wrapped field; the mixin only changes how
   values are stored.
 - All encrypted values are stored as text, regardless of the Python type.
-- Configuration comes only from Django settings (`FIELD_ENCRYPTION_KEY`), never from
-  files on disk.
+- Configuration comes only from Django settings (`FIELD_ENCRYPTION_KEY`,
+  `FIELD_ENCRYPTION_ALLOW_PLAINTEXT`), never from files on disk.
 - Minimal dependencies: Django and `cryptography`, nothing else at runtime.
 
 ## System Overview
@@ -40,9 +40,11 @@ Components, all in `encrypted_model_fields/`:
 - **`EncryptedMixin`**. Overrides the Django field hooks:
   - `get_db_prep_save`: runs the wrapped field's preparation, converts the result with
     `str()`, encrypts it, and returns a UTF-8 Fernet token string.
-  - `from_db_value` and `to_python`: decrypt string or bytes values, then delegate to
-    the wrapped field's `to_python` for type conversion. If decryption raises
-    `InvalidToken`, the value is passed through unchanged.
+  - `from_db_value`: decrypts the stored value, then delegates to the wrapped field's
+    `to_python` for type conversion. If decryption fails it raises
+    `DecryptionError`, unless `FIELD_ENCRYPTION_ALLOW_PLAINTEXT` is on and the value
+    is not shaped like a Fernet token, in which case it is treated as plaintext.
+  - `to_python` is inherited unchanged from the wrapped field and never decrypts.
   - `get_internal_type`: returns `"TextField"`, so every encrypted column is a text
     column on every backend.
   - `deconstruct`: removes `max_length` from migrations; `max_length` still applies
@@ -114,9 +116,9 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
   Django's `setting_changed` signal fires for `FIELD_ENCRYPTION_KEY`. Importing the
   fields will no longer need a key, `generate_encryption_key` works in any project,
   and `override_settings` works in tests (removing the manual `CRYPTER` resets).
-- **Decrypt only in `from_db_value`.** `to_python` does type conversion only, as in
+- **Decrypt only in `from_db_value`** (done in step 6, 2026-12-10). `to_python` does type conversion only, as in
   Django's own fields, so form input is never decrypted.
-- **Decryption failures raise.** `InvalidToken` raises an error by default. An opt-in
+- **Decryption failures raise** (done in step 6, 2026-12-10). `InvalidToken` raises an error by default. An opt-in
   setting allows plaintext pass-through for migrating unencrypted columns (see
   `docs/vision.md`). Saving can no longer encrypt a value twice.
 - **Lookups raise.** Lookups other than `isnull` on encrypted fields raise a clear

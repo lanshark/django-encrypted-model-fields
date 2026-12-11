@@ -72,6 +72,28 @@ of 100 characters when `EncryptedCharField(max_length=3)` is specified.
 Due to the nature of the encrypted data, filtering by values contained
 in encrypted fields won't work properly. Sorting is also not supported.
 
+## Decryption Errors
+
+When a stored value can't be decrypted with any key in
+`FIELD_ENCRYPTION_KEY`, loading the record raises
+`encrypted_model_fields.fields.DecryptionError`. The message names the
+model and field, but never includes the stored value. This usually means
+a key was removed from `FIELD_ENCRYPTION_KEY` too early during rotation,
+or the wrong key is configured.
+
+### Migrating existing plaintext columns
+
+If you switch an existing column that holds unencrypted data to an
+encrypted field, set:
+
+    FIELD_ENCRYPTION_ALLOW_PLAINTEXT = True
+
+With this setting, stored values that are not encrypted are returned as
+they are, and are encrypted the next time each record is saved. Load and
+save every record, then remove the setting. Values that *are* encrypted
+but can't be decrypted still raise `DecryptionError`, so a wrong key
+can't cause data to be encrypted twice.
+
 ## Development Environment
 
 Added Tox for testing with different versions of Django and Python. To get started:

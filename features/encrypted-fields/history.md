@@ -133,6 +133,63 @@ Verification:
 - `uv run pre-commit run --all-files`: all hooks pass (ruff format reflowed one new
   test file on the first run).
 
+### 2026-12-10 - Step 6: decrypt only on load, raise on failure
+
+Prompt:
+
+> Commit, start step 6.
+
+Intent:
+
+- Move decryption from `to_python` to `from_db_value`, so form input is never
+  decrypted.
+- Raise `DecryptionError` when a stored value cannot be decrypted, instead of
+  returning it unchanged (ADR 0001).
+- Add `FIELD_ENCRYPTION_ALLOW_PLAINTEXT` (default `False`): when enabled, stored
+  values that are not Fernet tokens are returned as plaintext; tokens that cannot be
+  decrypted still raise.
+- Document the error and the setting in the README.
+
+Affected documents:
+
+- `features/encrypted-fields/feature.md`
+- `docs/architecture.md` (System Overview, Decided Changes)
+- `README.md`
+
+Implementation summary:
+
+- `fields.py`: added `DecryptionError(Exception)`; `_looks_like_fernet_token()`
+  (urlsafe base64 that decodes to version byte 0x80, 57 bytes of fixed overhead, and
+  at least one 16-byte ciphertext block); and `_allow_plaintext()` reading
+  `FIELD_ENCRYPTION_ALLOW_PLAINTEXT`. `EncryptedMixin.to_python` removed, so the
+  wrapped field's `to_python` applies. `from_db_value` decrypts and, on
+  `InvalidToken`, raises `DecryptionError` (chained, naming
+  `<app_label>.<Model>.<field>` without the value) unless plaintext is allowed and
+  the value is not token-shaped.
+- `testapp/tests.py`: the last block of `test_rotating_keys` now expects
+  `DecryptionError` instead of reading ciphertext.
+- New `testapp/test_decryption.py` (9 tests): wrong key raises; the message names the
+  field and omits the stored value and plaintext; plaintext raises by default;
+  plaintext passes through when allowed and is encrypted on save; a token from an
+  unknown key raises even when plaintext is allowed; a failed load leaves the stored
+  token unchanged and readable once the key returns; `to_python` returns a token
+  unchanged; token-shape detection on real tokens and on non-tokens.
+- `README.md`: new "Decryption Errors" section with the plaintext migration steps.
+- Behavior notes for the CHANGELOG: loading with a wrong or missing key now raises
+  `DecryptionError` instead of returning ciphertext; plaintext columns require
+  `FIELD_ENCRYPTION_ALLOW_PLAINTEXT = True`; fixtures containing ciphertext no longer
+  load.
+
+Verification:
+
+- `uv run python manage.py test`: 27 tests pass.
+- The new tests import `DecryptionError`, so they cannot run against the previous
+  code; the old pass-through and double-encryption behavior was confirmed with
+  scratch tests on 2026-12-10 (see the bootstrap entry).
+- Python 3.10 with Django 5.2 and cryptography 42.0.0 (lowest-direct): 27 tests pass.
+- `uv run pre-commit run --all-files`: all hooks pass (ruff format reflowed one file on
+  the first run).
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.
