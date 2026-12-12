@@ -1327,6 +1327,15 @@ Verification (step 2):
   afterwards. The one warning on Django 5.2 is the existing URLField deprecation.
 - `uv run pre-commit run --all-files`: all hooks pass.
 
+Step 3:
+
+- README: the field list, an `EncryptedBinaryField` paragraph (accepted types,
+  `bytes` on load, `editable`, `max_length`, memory use, converting a `BinaryField`
+  with a data migration, no plaintext pass-through), and a note in "Migrating
+  existing plaintext columns". CHANGELOG entry under "Unreleased (1.1.0)".
+- Documentation only; `uv run pytest` (216 passed, 1 skipped) and
+  `uv run pre-commit run --all-files` pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

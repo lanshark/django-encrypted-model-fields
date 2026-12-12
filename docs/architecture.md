@@ -95,7 +95,7 @@ Fernet decrypt → wrapped field's `to_python` → Python value.
 │                            # rebuild_search_indexes.py
 ├── testapp/                 # Django app used only by the test suite
 │   ├── models.py            # TestModel (one field of each type), InheritedModel, SearchModel
-│   ├── migrations/          # 0001_initial to 0006_search_model
+│   ├── migrations/          # 0001_initial to 0007_binary_field
 │   ├── settings.py          # test settings: DB_BACKEND (default SQLite), test key
 │   ├── test_key_settings.py # FIELD_ENCRYPTION_KEY parsing tests
 │   ├── test_*.py            # per-topic tests (queries, datetimes, expressions, ...)
@@ -146,6 +146,10 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
   `connection.timezone` (UTC unless the database sets `TIME_ZONE`), which also corrects
   rows already written on SQLite and MySQL. New saves store an ISO 8601 string that
   includes the offset.
+- **Binary field** (done for 1.1.0, unreleased, 2026-12-12). `EncryptedBinaryField`
+  encrypts the bytes themselves into a Fernet token in the text column and loads
+  `bytes`; plaintext pass-through does not apply to it. See
+  `features/encrypted-fields/adr/0008-store-binary-values-as-encrypted-bytes.md`.
 - **Exact-match search** (done for 1.1.0, unreleased, 2026-12-12). An optional
   `EncryptedSearchIndex(source=...)` field stores an HMAC-SHA256 "blind index" of an
   encrypted field's prepared plaintext, keyed by a separate
