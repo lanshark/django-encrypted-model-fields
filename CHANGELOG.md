@@ -21,6 +21,11 @@
       calling `save()`; `--dry-run` reports out-of-date values. Run it
       after adding an index to a table with rows, changing the search
       key, or renaming a model or field.
+    - `EncryptedBinaryField` stores `bytes`, encrypted, and loads them as
+      `bytes` on every database. Unencrypted stored values always raise
+      `DecryptionError`, even with `FIELD_ENCRYPTION_ALLOW_PLAINTEXT`;
+      convert an existing `BinaryField` with a data migration (see the
+      README).
     - System check errors `encrypted_model_fields.E001` (the index's
       source isn't an encrypted field), `E002` (unsupported source type),
       and `E003` (missing or invalid search key). The `W001` warning for

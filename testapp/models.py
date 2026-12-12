@@ -25,6 +25,7 @@ class TestModel(django.db.models.Model):
     enc_time_field = fields.EncryptedTimeField(null=True)
     enc_json_field = fields.EncryptedJSONField(null=True)
     enc_json_encoder_field = fields.EncryptedJSONField(encoder=DjangoJSONEncoder, null=True)
+    enc_binary_field = fields.EncryptedBinaryField(null=True)
 
     def __str__(self) -> str:
         return f"TestModel {self.pk}"

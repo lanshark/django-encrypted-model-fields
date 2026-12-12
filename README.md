@@ -81,7 +81,8 @@ Available fields: `EncryptedCharField`, `EncryptedTextField`,
 `EncryptedPositiveIntegerField`, `EncryptedSmallIntegerField`,
 `EncryptedPositiveSmallIntegerField`, `EncryptedBigIntegerField`,
 `EncryptedPositiveBigIntegerField`, `EncryptedDecimalField`,
-`EncryptedFloatField`, and `EncryptedJSONField`.
+`EncryptedFloatField`, `EncryptedJSONField`, and `EncryptedBinaryField`
+(from 1.1.0).
 
 `EncryptedDecimalField` stores values rounded to its `decimal_places`, so
 they load exactly as a plain `DecimalField` returns them: with
@@ -95,6 +96,19 @@ first.
 `encoder=DjangoJSONEncoder` to store dates and `Decimal` values. `None`
 is stored as SQL NULL. Key lookups such as `data__key` are not
 available, and the database does not need JSON support.
+
+`EncryptedBinaryField` stores `bytes`: save `bytes`, `bytearray`, or
+`memoryview`, and it loads as `bytes` on every database (a plain
+`BinaryField` returns `memoryview` on PostgreSQL). As with `BinaryField`,
+it isn't editable in forms unless you pass `editable=True`, and
+`max_length` limits the number of bytes. The whole value is encrypted in
+memory, so it suits small binary values, not large files. To convert an
+existing `BinaryField`, don't change its class: add an
+`EncryptedBinaryField` next to it, copy the values in a data migration,
+then remove the old field. `FIELD_ENCRYPTION_ALLOW_PLAINTEXT` doesn't
+apply to binary fields (converting a binary column to text gives the
+database's text form of the bytes, not the bytes), so an unencrypted
+stored value always raises `DecryptionError`.
 
 ### Rotating keys
 
@@ -300,7 +314,8 @@ encrypt them all at once, run `python manage.py rotate_encryption_keys`
 while the setting is on (it reports them as "plaintext encrypted"), then
 remove the setting. Values that *are* encrypted
 but can't be decrypted still raise `DecryptionError`, so a wrong key
-can't cause data to be encrypted twice.
+can't cause data to be encrypted twice. This doesn't apply to
+`EncryptedBinaryField`; see its notes above.
 
 ## Public API and Stability
 

@@ -16,6 +16,7 @@ PUBLIC = {
     "decrypt_str",
     "encrypt_str",
     "EncryptedBigIntegerField",
+    "EncryptedBinaryField",
     "EncryptedBooleanField",
     "EncryptedCharField",
     "EncryptedDateField",

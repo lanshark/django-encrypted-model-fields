@@ -1271,6 +1271,71 @@ Verification:
   Django 5.2): 200 passed, 1 skipped (podman; containers stopped afterwards).
 - `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
 
+### 2026-12-12 - EncryptedBinaryField
+
+Prompt:
+
+> Are there other ideas from the other repo that are worth adopting
+>
+> EncryptedBinaryField
+>
+> Approve, run all steps
+
+Intent:
+
+- Add `EncryptedBinaryField` (from the django-hashed-encrypted-fields review) for
+  1.1.0: the bytes themselves are encrypted into a Fernet token in a text column,
+  values load as `bytes`, unencrypted stored values are never passed through, and no
+  search index. Steps: docs and ADR 0008; code and tests; README and CHANGELOG.
+
+Implementation summary:
+
+- Step 1 (`2ab892a`): `feature.md` requirements and acceptance criterion, ADR 0008
+  (Accepted with the plan's approval).
+- Step 2, `encrypted_model_fields/fields.py`:
+  - `EncryptedMixin`: `_plaintext_supported` (default True) gates
+    `FIELD_ENCRYPTION_ALLOW_PLAINTEXT` in `from_db_value`; `_decrypt_token()` (default
+    `decrypt_str`); `get_db_prep_save` encrypts `_to_db_plaintext()` as given when it
+    returns bytes, or its UTF-8 encoding when it returns text (unchanged for every
+    existing field). `encrypt_str()`/`decrypt_str()` are unchanged.
+  - `EncryptedBinaryField(EncryptedMixin, BinaryField)`: `_to_db_plaintext()`
+    returns `bytes(value)` and rejects `str` with `TypeError`; `_decrypt_token()`
+    returns bytes; values load as `bytes`; `_search_supported` and
+    `_plaintext_supported` are False. It defines both `get_placeholder()` (Django 5.2)
+    and `get_placeholder_sql()` (6.0+) to use a plain `%s`, not MySQL's
+    `_binary %s`, because the column holds a text token. Added to `__all__`.
+  - `rotate_encryption_keys`: `_new_token(token, plaintext_allowed)` takes the
+    per-field rule; `rebuild_search_indexes` applies it to sources.
+- `testapp`: `TestModel.enc_binary_field` and migration `0007_binary_field`;
+  `tests.py` `test_raw_value` sets it; `test_public_api.py` lists the name;
+  `test_rotate_command.py`'s mock follows the new `_new_token` signature.
+- `testapp/test_binary_field.py` (new, 16 tests): round trips (all 256 byte values,
+  `b""`, `b"\x00"`, ASCII, 1 MB) loading as `bytes` with `gAAAAA` tokens;
+  `bytearray`/`memoryview` input; NULL; the token decrypts directly to the bytes; `str`
+  rejected; `update()` and `bulk_update()`; `values_list()` decrypts; fixture round
+  trip; an unencrypted value raises `DecryptionError` with
+  `FIELD_ENCRYPTION_ALLOW_PLAINTEXT = True` and `rotate_encryption_keys` reports it;
+  rotation; `editable=False`; `max_length`; only `isnull`; `E002` for a search index;
+  the placeholders.
+
+Verification (step 2):
+
+- `uv run pytest`: 216 passed, 1 skipped on SQLite with Python 3.10/Django 5.2,
+  Python 3.12/Django 6.0, the lowest versions, and Python 3.15/Django 6.1; on
+  PostgreSQL 14 (Python 3.10/Django 5.2) and 18 (Django 6.1); and on MySQL 8.0
+  (Python 3.10/Django 5.2) and 8.4 (Python 3.14/Django 6.1). Podman containers stopped
+  afterwards. The one warning on Django 5.2 is the existing URLField deprecation.
+- `uv run pre-commit run --all-files`: all hooks pass.
+
+Step 3:
+
+- README: the field list, an `EncryptedBinaryField` paragraph (accepted types,
+  `bytes` on load, `editable`, `max_length`, memory use, converting a `BinaryField`
+  with a data migration, no plaintext pass-through), and a note in "Migrating
+  existing plaintext columns". CHANGELOG entry under "Unreleased (1.1.0)".
+- Documentation only; `uv run pytest` (216 passed, 1 skipped) and
+  `uv run pre-commit run --all-files` pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.
