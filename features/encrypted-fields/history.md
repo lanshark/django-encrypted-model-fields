@@ -1271,6 +1271,23 @@ Verification:
   Django 5.2): 200 passed, 1 skipped (podman; containers stopped afterwards).
 - `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
 
+### 2026-12-12 - EncryptedBinaryField
+
+Prompt:
+
+> Are there other ideas from the other repo that are worth adopting
+>
+> EncryptedBinaryField
+>
+> Approve, run all steps
+
+Intent:
+
+- Add `EncryptedBinaryField` (from the django-hashed-encrypted-fields review) for
+  1.1.0: the bytes themselves are encrypted into a Fernet token in a text column,
+  values load as `bytes`, unencrypted stored values are never passed through, and no
+  search index. Steps: docs and ADR 0008; code and tests; README and CHANGELOG.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.
