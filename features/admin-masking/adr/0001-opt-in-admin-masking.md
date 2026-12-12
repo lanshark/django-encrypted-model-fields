@@ -25,13 +25,15 @@ API (`docs/adr/0005-public-api-and-versioning.md`).
   `masked_fields` dict (field name to visible characters), in a new module
   `encrypted_model_fields.admin` that the package does not import by itself.
 - Masked fields are masked in the change list and are read-only and masked in the
-  change and add forms, so the full value is never rendered for a user who may not
-  see it. `can_view_unmasked(request, field_name)` (False by default) restores the
+  change form, so the full value is never rendered for a user who may not see it.
+  The add form is not masked: it has no stored value to hide, and staff must be able
+  to enter one. `can_view_unmasked(request, field_name)` (False by default) restores the
   normal display and editing for chosen users.
 - The mask is four `*` characters followed by the last N characters of the value's
   text; it never shows the value's length. `mask()` is public.
-- The mixin works with any model field. Invalid `masked_fields` entries are admin
-  check error `encrypted_model_fields.E004`.
+- The mixin works with any concrete, non-relation model field. Invalid
+  `masked_fields` entries, and masked fields in `list_editable` or `list_filter`
+  (which would show the values), are admin check error `encrypted_model_fields.E004`.
 
 ## Consequences
 
