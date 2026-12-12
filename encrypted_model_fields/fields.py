@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import base64
 import datetime
 import hashlib
@@ -5,7 +7,7 @@ import hmac
 import itertools
 import json
 from collections.abc import Iterable
-from typing import TYPE_CHECKING, Any, NoReturn, cast
+from typing import TYPE_CHECKING, Any, Literal, NoReturn, TypeVar, cast, overload
 
 import cryptography.fernet
 import django.db.models
@@ -31,15 +33,71 @@ from django.dispatch import receiver
 from django.utils import timezone
 from django.utils.functional import cached_property
 
+# Type checkers see the field classes as generic, as django-stubs declares them, so
+# the django-stubs plugin types model attributes, including null=True. Django's field
+# classes are not generic at runtime, so there X[...] is X and the class bases are the
+# plain Django classes. See docs/adr/0006-ship-type-hints.md.
+_ST = TypeVar("_ST", contravariant=True)
+_GT = TypeVar("_GT", covariant=True)
+
+
+class _Unsubscripted:
+    """Wrap a class so that subscripting it returns the class itself."""
+
+    def __init__(self, cls: type) -> None:
+        self.cls = cls
+
+    def __getitem__(self, item: object) -> type:
+        return self.cls
+
+
 if TYPE_CHECKING:
     from django.db.models.sql.compiler import SQLCompiler, _AsSqlType
 
     # The mixins are only used with these classes; type checkers see them as bases.
-    _FieldBase = django.db.models.Field[Any, Any]
+    _FieldBase = django.db.models.Field
     _LookupBase = Lookup[Any]
+    _BigIntegerField = django.db.models.BigIntegerField
+    _BinaryField = django.db.models.BinaryField
+    _BooleanField = django.db.models.BooleanField
+    _CharField = django.db.models.CharField
+    _DateField = django.db.models.DateField
+    _DateTimeField = django.db.models.DateTimeField
+    _DecimalField = django.db.models.DecimalField
+    _EmailField = django.db.models.EmailField
+    _FloatField = django.db.models.FloatField
+    _IntegerField = django.db.models.IntegerField
+    _JSONField = django.db.models.JSONField
+    _PositiveBigIntegerField = django.db.models.PositiveBigIntegerField
+    _PositiveIntegerField = django.db.models.PositiveIntegerField
+    _PositiveSmallIntegerField = django.db.models.PositiveSmallIntegerField
+    _SmallIntegerField = django.db.models.SmallIntegerField
+    _TextField = django.db.models.TextField
+    _TimeField = django.db.models.TimeField
+    _URLField = django.db.models.URLField
+    _UUIDField = django.db.models.UUIDField
 else:
-    _FieldBase = object
+    _FieldBase = _Unsubscripted(object)
     _LookupBase = object
+    _BigIntegerField = _Unsubscripted(django.db.models.BigIntegerField)
+    _BinaryField = _Unsubscripted(django.db.models.BinaryField)
+    _BooleanField = _Unsubscripted(django.db.models.BooleanField)
+    _CharField = _Unsubscripted(django.db.models.CharField)
+    _DateField = _Unsubscripted(django.db.models.DateField)
+    _DateTimeField = _Unsubscripted(django.db.models.DateTimeField)
+    _DecimalField = _Unsubscripted(django.db.models.DecimalField)
+    _EmailField = _Unsubscripted(django.db.models.EmailField)
+    _FloatField = _Unsubscripted(django.db.models.FloatField)
+    _IntegerField = _Unsubscripted(django.db.models.IntegerField)
+    _JSONField = _Unsubscripted(django.db.models.JSONField)
+    _PositiveBigIntegerField = _Unsubscripted(django.db.models.PositiveBigIntegerField)
+    _PositiveIntegerField = _Unsubscripted(django.db.models.PositiveIntegerField)
+    _PositiveSmallIntegerField = _Unsubscripted(django.db.models.PositiveSmallIntegerField)
+    _SmallIntegerField = _Unsubscripted(django.db.models.SmallIntegerField)
+    _TextField = _Unsubscripted(django.db.models.TextField)
+    _TimeField = _Unsubscripted(django.db.models.TimeField)
+    _URLField = _Unsubscripted(django.db.models.URLField)
+    _UUIDField = _Unsubscripted(django.db.models.UUIDField)
 
 # The public API (docs/adr/0005-public-api-and-versioning.md). get_crypter and
 # parse_key are kept for compatibility. CRYPTER is too, but it is left out so that
@@ -260,12 +318,18 @@ def _output_field(expression: Any) -> Any:
         return None
 
 
-class EncryptedMixin(_FieldBase):
+class EncryptedMixin(_FieldBase[_ST, _GT]):
     # Whether an EncryptedSearchIndex may use this field as its source (ADR 0007).
     _search_supported = True
     # Whether FIELD_ENCRYPTION_ALLOW_PLAINTEXT passes unencrypted stored values through
     # (ADR 0008: not for binary values).
     _plaintext_supported = True
+
+    if not TYPE_CHECKING:
+
+        def __class_getitem__(cls, item: object) -> type:
+            # EncryptedMixin[_ST, _GT] in a class's bases is EncryptedMixin at runtime.
+            return cls
 
     # Field attributes that django-stubs does not declare (annotations only).
     _unique: bool
@@ -286,7 +350,7 @@ class EncryptedMixin(_FieldBase):
             f"randomized, so only the {supported} supported."
         )
 
-    def _search_index(self) -> "EncryptedSearchIndex | None":
+    def _search_index(self) -> EncryptedSearchIndex[Any, Any] | None:
         """Return the EncryptedSearchIndex whose source is this field, if any."""
         model = getattr(self, "model", None)
         if model is None:
@@ -452,19 +516,19 @@ class EncryptedMixin(_FieldBase):
         return name, path, args, kwargs
 
 
-class EncryptedCharField(EncryptedMixin, django.db.models.CharField):
+class EncryptedCharField(EncryptedMixin[_ST, _GT], _CharField[_ST, _GT]):
     pass
 
 
-class EncryptedTextField(EncryptedMixin, django.db.models.TextField):
+class EncryptedTextField(EncryptedMixin[_ST, _GT], _TextField[_ST, _GT]):
     pass
 
 
-class EncryptedDateField(EncryptedMixin, django.db.models.DateField):
+class EncryptedDateField(EncryptedMixin[_ST, _GT], _DateField[_ST, _GT]):
     pass
 
 
-class EncryptedDateTimeField(EncryptedMixin, django.db.models.DateTimeField):
+class EncryptedDateTimeField(EncryptedMixin[_ST, _GT], _DateTimeField[_ST, _GT]):
     def _to_db_plaintext(self, value: datetime.datetime) -> str:
         # Store ISO 8601 with the offset on every backend, instead of the backend's
         # adapted value (SQLite and MySQL drop the offset). See ADR 0002.
@@ -498,11 +562,11 @@ class EncryptedDateTimeField(EncryptedMixin, django.db.models.DateTimeField):
         return value
 
 
-class EncryptedEmailField(EncryptedMixin, django.db.models.EmailField):
+class EncryptedEmailField(EncryptedMixin[_ST, _GT], _EmailField[_ST, _GT]):
     pass
 
 
-class EncryptedBinaryField(EncryptedMixin, django.db.models.BinaryField):
+class EncryptedBinaryField(EncryptedMixin[_ST, _GT], _BinaryField[_ST, _GT]):
     """Encrypted binary data, loaded as bytes.
 
     The bytes are encrypted directly, and unencrypted stored values are never passed
@@ -511,6 +575,24 @@ class EncryptedBinaryField(EncryptedMixin, django.db.models.BinaryField):
 
     _search_supported = False
     _plaintext_supported = False
+
+    if TYPE_CHECKING:
+        # Values load as bytes, not BinaryField's bytes | memoryview.
+        @overload
+        def __init__(
+            self: EncryptedBinaryField[bytes | bytearray | memoryview, bytes],
+            *args: Any,
+            null: Literal[False] = False,
+            **kwargs: Any,
+        ) -> None: ...
+        @overload
+        def __init__(
+            self: EncryptedBinaryField[bytes | bytearray | memoryview | None, bytes | None],
+            *args: Any,
+            null: Literal[True],
+            **kwargs: Any,
+        ) -> None: ...
+        def __init__(self, *args: Any, **kwargs: Any) -> None: ...
 
     def _to_db_plaintext(self, value: Any) -> bytes:
         if isinstance(value, str):
@@ -525,18 +607,18 @@ class EncryptedBinaryField(EncryptedMixin, django.db.models.BinaryField):
 
     # The column holds a text token, so do not use BinaryField's binary placeholder
     # (MySQL's "_binary %s"). Django 5.2 calls get_placeholder; 6.0+ get_placeholder_sql.
-    def get_placeholder(self, value: Any, compiler: "SQLCompiler", connection: BaseDatabaseWrapper) -> str:
+    def get_placeholder(self, value: Any, compiler: SQLCompiler, connection: BaseDatabaseWrapper) -> str:
         return "%s"
 
     def get_placeholder_sql(
-        self, value: Any, compiler: "SQLCompiler", connection: BaseDatabaseWrapper
+        self, value: Any, compiler: SQLCompiler, connection: BaseDatabaseWrapper
     ) -> tuple[str, Any]:
         if hasattr(value, "as_sql"):
             return compiler.compile(value)
         return "%s", (value,)
 
 
-class EncryptedBooleanField(EncryptedMixin, django.db.models.BooleanField):
+class EncryptedBooleanField(EncryptedMixin[_ST, _GT], _BooleanField[_ST, _GT]):
     # Two values: a digest would reveal the value (ADR 0007).
     _search_supported = False
 
@@ -544,7 +626,7 @@ class EncryptedBooleanField(EncryptedMixin, django.db.models.BooleanField):
         return "1" if value else "0"
 
 
-class EncryptedNumberMixin(EncryptedMixin):
+class EncryptedNumberMixin(EncryptedMixin[_ST, _GT]):
     @cached_property
     def validators(self) -> list[Any]:
         # Encrypted columns are text, so no database limits the value. Use Django's
@@ -556,34 +638,34 @@ class EncryptedNumberMixin(EncryptedMixin):
         return list(itertools.chain(self.default_validators, self._validators, range_validators))
 
 
-class EncryptedIntegerField(EncryptedNumberMixin, django.db.models.IntegerField):
+class EncryptedIntegerField(EncryptedNumberMixin[_ST, _GT], _IntegerField[_ST, _GT]):
     description = (
         "An IntegerField that is encrypted before inserting into a database using the python cryptography library"
     )
     pass
 
 
-class EncryptedPositiveIntegerField(EncryptedNumberMixin, django.db.models.PositiveIntegerField):
+class EncryptedPositiveIntegerField(EncryptedNumberMixin[_ST, _GT], _PositiveIntegerField[_ST, _GT]):
     pass
 
 
-class EncryptedSmallIntegerField(EncryptedNumberMixin, django.db.models.SmallIntegerField):
+class EncryptedSmallIntegerField(EncryptedNumberMixin[_ST, _GT], _SmallIntegerField[_ST, _GT]):
     pass
 
 
-class EncryptedPositiveSmallIntegerField(EncryptedNumberMixin, django.db.models.PositiveSmallIntegerField):
+class EncryptedPositiveSmallIntegerField(EncryptedNumberMixin[_ST, _GT], _PositiveSmallIntegerField[_ST, _GT]):
     pass
 
 
-class EncryptedPositiveBigIntegerField(EncryptedNumberMixin, django.db.models.PositiveBigIntegerField):
+class EncryptedPositiveBigIntegerField(EncryptedNumberMixin[_ST, _GT], _PositiveBigIntegerField[_ST, _GT]):
     pass
 
 
-class EncryptedBigIntegerField(EncryptedNumberMixin, django.db.models.BigIntegerField):
+class EncryptedBigIntegerField(EncryptedNumberMixin[_ST, _GT], _BigIntegerField[_ST, _GT]):
     pass
 
 
-class EncryptedDecimalField(EncryptedMixin, django.db.models.DecimalField):
+class EncryptedDecimalField(EncryptedMixin[_ST, _GT], _DecimalField[_ST, _GT]):
     def _to_db_plaintext(self, value: Any) -> str:
         # A numeric column rounds to decimal_places; a text column does not. Round
         # the way Django formats decimals, so loaded values match DecimalField.
@@ -591,26 +673,26 @@ class EncryptedDecimalField(EncryptedMixin, django.db.models.DecimalField):
         return cast(str, format_number(value, self.max_digits, self.decimal_places))
 
 
-class EncryptedFloatField(EncryptedMixin, django.db.models.FloatField):
+class EncryptedFloatField(EncryptedMixin[_ST, _GT], _FloatField[_ST, _GT]):
     # Float equality is unreliable (ADR 0007).
     _search_supported = False
 
     pass
 
 
-class EncryptedUUIDField(EncryptedMixin, django.db.models.UUIDField):
+class EncryptedUUIDField(EncryptedMixin[_ST, _GT], _UUIDField[_ST, _GT]):
     pass
 
 
-class EncryptedURLField(EncryptedMixin, django.db.models.URLField):
+class EncryptedURLField(EncryptedMixin[_ST, _GT], _URLField[_ST, _GT]):
     pass
 
 
-class EncryptedTimeField(EncryptedMixin, django.db.models.TimeField):
+class EncryptedTimeField(EncryptedMixin[_ST, _GT], _TimeField[_ST, _GT]):
     pass
 
 
-class EncryptedJSONField(EncryptedMixin, django.db.models.JSONField):
+class EncryptedJSONField(EncryptedMixin[_ST, _GT], _JSONField[_ST, _GT]):
     # JSON has no single canonical text to hash (ADR 0007).
     _search_supported = False
 
@@ -645,7 +727,7 @@ class _SearchIndexDescriptor(DeferredAttribute):
         instance.__dict__[self.field.attname] = value
 
 
-class EncryptedSearchIndex(django.db.models.CharField):
+class EncryptedSearchIndex(_CharField[_ST, _GT]):
     """A blind index that makes exact-match lookups on an encrypted field possible.
 
     Stores the hex HMAC-SHA256 digest of the source field's value, keyed by
@@ -662,8 +744,20 @@ class EncryptedSearchIndex(django.db.models.CharField):
     descriptor_class = _SearchIndexDescriptor
     _DEFAULTS: dict[str, Any] = {"max_length": 64, "db_index": True, "editable": False, "blank": True}
 
+    if not TYPE_CHECKING:
+
+        def __class_getitem__(cls, item: object) -> type:
+            # EncryptedSearchIndex[...] in an annotation is the class at runtime.
+            return cls
+
     def __init__(
-        self, *args: Any, source: str, context: str | None = None, null: bool | None = None, **kwargs: Any
+        # The value is None when the source's value is, whatever null says.
+        self: EncryptedSearchIndex[str | None, str | None],
+        *args: Any,
+        source: str,
+        context: str | None = None,
+        null: bool | None = None,
+        **kwargs: Any,
     ) -> None:
         self.source = source
         self.context = context
@@ -685,7 +779,7 @@ class EncryptedSearchIndex(django.db.models.CharField):
         if source is not None:
             self.null = source.null
 
-    def _source_field(self) -> "django.db.models.Field[Any, Any] | None":
+    def _source_field(self) -> django.db.models.Field[Any, Any] | None:
         try:
             # A relation or generic foreign key here is reported by the E001 check.
             return cast("django.db.models.Field[Any, Any]", self.model._meta.get_field(self.source))
@@ -786,27 +880,25 @@ class _SearchLookupMixin(_LookupBase):
             raise FieldError(
                 f"{self.lhs.output_field} is encrypted and can only be compared with Python values, not {value!r}."
             )
-        output_field: EncryptedMixin = self.lhs.output_field
+        output_field: EncryptedMixin[Any, Any] = self.lhs.output_field
         return output_field._search_text(value)
 
-    def _index_sql(self, compiler: "SQLCompiler", connection: BaseDatabaseWrapper) -> "_AsSqlType":
+    def _index_sql(self, compiler: SQLCompiler, connection: BaseDatabaseWrapper) -> _AsSqlType:
         if not isinstance(self.lhs, Col):
             raise FieldError(f"{self.lhs!r} cannot be searched through an encrypted search index.")
         index = self._index()
         return compiler.compile(index.get_col(self.lhs.alias))
 
-    def _index(self) -> EncryptedSearchIndex:
+    def _index(self) -> EncryptedSearchIndex[Any, Any]:
         """Return the source field's index; the lookup is only used when there is one."""
-        output_field: EncryptedMixin = self.lhs.output_field
-        return cast(EncryptedSearchIndex, output_field._search_index())
+        output_field: EncryptedMixin[Any, Any] = self.lhs.output_field
+        return cast(EncryptedSearchIndex[Any, Any], output_field._search_index())
 
     def _digests(self, texts: Iterable[str]) -> list[str]:
         context = self._index().search_context
         return [digest for text in texts for digest in _search_digests(text, context)]
 
-    def _match_sql(
-        self, compiler: "SQLCompiler", connection: BaseDatabaseWrapper, texts: Iterable[str]
-    ) -> "_AsSqlType":
+    def _match_sql(self, compiler: SQLCompiler, connection: BaseDatabaseWrapper, texts: Iterable[str]) -> _AsSqlType:
         lhs_sql, lhs_params = self._index_sql(compiler, connection)
         digests = self._digests(texts)
         if len(digests) == 1:
@@ -819,7 +911,7 @@ class _SearchExact(_SearchLookupMixin, Exact):
         # None is kept, so Django turns exact=None into isnull on the source column.
         return self._search_text(self.rhs)
 
-    def as_sql(self, compiler: "SQLCompiler", connection: BaseDatabaseWrapper) -> "_AsSqlType":
+    def as_sql(self, compiler: SQLCompiler, connection: BaseDatabaseWrapper) -> _AsSqlType:
         return self._match_sql(compiler, connection, [self.rhs])
 
 
@@ -834,7 +926,7 @@ class _SearchIn(_SearchLookupMixin, In):
         texts.discard(None)
         return tuple(sorted(texts))
 
-    def as_sql(self, compiler: "SQLCompiler", connection: BaseDatabaseWrapper) -> "_AsSqlType":
+    def as_sql(self, compiler: SQLCompiler, connection: BaseDatabaseWrapper) -> _AsSqlType:
         if not self.rhs:
             raise EmptyResultSet
         return self._match_sql(compiler, connection, self.rhs)

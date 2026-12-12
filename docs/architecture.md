@@ -92,6 +92,7 @@ Fernet decrypt → wrapped field's `to_python` → Python value.
 │   ├── __init__.py          # __version__, read from installed package metadata
 │   ├── fields.py            # key handling, EncryptedMixin, all field classes, search index
 │   ├── admin.py             # opt-in admin masking: mask(), MaskedFieldsAdminMixin
+│   ├── py.typed             # PEP 561 marker: the package ships type hints
 │   └── management/commands/ # generate_encryption_key.py, rotate_encryption_keys.py,
 │                            # rebuild_search_indexes.py
 ├── testapp/                 # Django app used only by the test suite
@@ -147,6 +148,12 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
   `connection.timezone` (UTC unless the database sets `TIME_ZONE`), which also corrects
   rows already written on SQLite and MySQL. New saves store an ISO 8601 string that
   includes the offset.
+- **Type hints** (done for 1.1.0, unreleased, 2026-12-12). The package ships
+  `py.typed` and passes strict mypy with django-stubs (a local pre-commit hook, so CI's
+  lint job runs it). Field classes and mixins are generic for type checkers only: their
+  Django bases are aliases that are plain classes at runtime (`_Unsubscripted`), so the
+  runtime class bases are unchanged. `testapp/typing_checks.py` pins user-visible
+  types. See `docs/adr/0006-ship-type-hints.md`.
 - **Admin masking** (done for 1.1.0, unreleased, 2026-12-12).
   `encrypted_model_fields.admin.MaskedFieldsAdminMixin` masks chosen fields in a
   `ModelAdmin`'s change list and shows them read-only and masked in its change form;

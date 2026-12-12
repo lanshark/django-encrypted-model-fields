@@ -133,20 +133,28 @@ Repository and release tooling (1.0.0; issues #4–#6):
 
 Type hints (1.1.0; see `docs/adr/0006-ship-type-hints.md`):
 
-- (Planned) The package ships `encrypted_model_fields/py.typed` (PEP 561) and the
+- The package ships `encrypted_model_fields/py.typed` (PEP 561) and the
   `Typing :: Typed` classifier; the wheel contains `py.typed`.
-- (Planned) Every function and method in `encrypted_model_fields` is annotated, and
+- Every function and method in `encrypted_model_fields` is annotated, and
   `mypy` with the `django-stubs` plugin passes in strict mode on the package. Tests
   are not type checked, except `testapp/typing_checks.py`.
-- (Planned) `mypy` and `django-stubs` are in the `dev` dependency group only, and
+- `mypy` and `django-stubs` are in the `dev` dependency group only, and
   mypy is configured in `pyproject.toml`. A local pre-commit hook runs
   `uv run mypy`, so the CI lint job runs it too.
-- (Planned) `testapp/typing_checks.py` is checked by mypy and uses `assert_type()` to
+- `testapp/typing_checks.py` is checked by mypy and uses `assert_type()` to
   pin what users see: field attributes load as their Python types (`str`, `bytes` for
   `EncryptedBinaryField`, and so on), and the public functions' signatures.
-- (Planned) Mixins that are used only with Django classes (`EncryptedMixin`,
+- Mixins that are used only with Django classes (`EncryptedMixin`,
   `MaskedFieldsAdminMixin`) get those classes as bases for type checkers only
-  (`if TYPE_CHECKING:`); runtime classes are unchanged.
+  (`if TYPE_CHECKING:`), and the field classes are generic over django-stubs'
+  `_ST`/`_GT` for type checkers only (their Django bases are aliases that are the
+  plain classes at runtime); the runtime class bases are unchanged. The field classes
+  and `EncryptedSearchIndex` can be subscripted at runtime (`X[...]` is `X`).
+- The package's modules use `from __future__ import annotations`, so annotations
+  are not evaluated at runtime (Django's `Lookup` is not subscriptable before
+  Python 3.14 evaluates annotations lazily).
+- mypy and django-stubs need Python 3.11+ (django-stubs 6.1); they are installed only
+  there, and mypy checks for Python 3.10.
 
 ## Acceptance Criteria
 
@@ -184,8 +192,9 @@ Type hints (1.1.0; see `docs/adr/0006-ship-type-hints.md`):
   conduct, contributing guide, license, security policy, issue templates, and pull
   request template.
 
-- (Planned, 1.1.0) `uv run mypy` passes in strict mode; the pre-commit hook and the
-  CI lint job run it; the built wheel contains `py.typed`.
+- (1.1.0) `uv run mypy` passes in strict mode, including the `assert_type()` checks;
+  the pre-commit hook and the CI lint job run it; the built wheel contains
+  `py.typed` and its metadata has `Typing :: Typed`.
 
 ## Constraints
 

@@ -5,6 +5,8 @@ rotate_encryption_keys (adr/0006-rotate-stored-tokens.md): it reads stored token
 writes with conditional updates, without save().
 """
 
+from __future__ import annotations
+
 import dataclasses
 from typing import Any, cast
 
@@ -100,9 +102,11 @@ class Command(BaseCommand):
                 "their digests were left unchanged."
             )
 
-    def _targets(self, labels: list[str], database: str) -> list[tuple[type[Model], list[EncryptedSearchIndex]]]:
+    def _targets(
+        self, labels: list[str], database: str
+    ) -> list[tuple[type[Model], list[EncryptedSearchIndex[Any, Any]]]]:
         """Return (model, indexes) pairs to rebuild on this database, in label order."""
-        selected: dict[type[Model], list[EncryptedSearchIndex]] = {}
+        selected: dict[type[Model], list[EncryptedSearchIndex[Any, Any]]] = {}
         for model, field_name in self._labelled_models(labels):
             if model._meta.proxy or not model._meta.managed or not router.allow_migrate_model(database, model):
                 continue
@@ -144,7 +148,7 @@ class Command(BaseCommand):
     def _rebuild_model(
         self,
         model: type[Model],
-        indexes: list[EncryptedSearchIndex],
+        indexes: list[EncryptedSearchIndex[Any, Any]],
         database: str,
         batch_size: int,
         results: dict[str, _IndexResult],
@@ -178,7 +182,7 @@ class Command(BaseCommand):
     def _rebuild_value(
         self,
         model: type[Model],
-        index: EncryptedSearchIndex,
+        index: EncryptedSearchIndex[Any, Any],
         pk: Any,
         db_pk: Any,
         token: str | bytes | None,
@@ -201,12 +205,14 @@ class Command(BaseCommand):
         else:
             result.changed += 1
 
-    def _digest(self, index: EncryptedSearchIndex, token: str | None, connection: BaseDatabaseWrapper) -> str | None:
+    def _digest(
+        self, index: EncryptedSearchIndex[Any, Any], token: str | None, connection: BaseDatabaseWrapper
+    ) -> str | None:
         """Return the digest for a stored source token, or raise InvalidToken."""
         if token is None:
             return None
         # _targets() only selects indexes, whose E001 check requires an encrypted source.
-        source = cast(EncryptedMixin, index.model._meta.get_field(index.source))
+        source = cast(EncryptedMixin[Any, Any], index.model._meta.get_field(index.source))
         try:
             plaintext = self.crypter.decrypt(token.encode("utf-8")).decode("utf-8")
         except cryptography.fernet.InvalidToken:
@@ -244,14 +250,14 @@ def _summary(result: _IndexResult, updated_label: str) -> str:
     )
 
 
-def _search_indexes(model: type[Model]) -> list[EncryptedSearchIndex]:
+def _search_indexes(model: type[Model]) -> list[EncryptedSearchIndex[Any, Any]]:
     """Return the model's own search indexes (inherited ones belong to the parent)."""
     return [field for field in model._meta.local_concrete_fields if isinstance(field, EncryptedSearchIndex)]
 
 
 def _write_if_unchanged(
     model: type[Model],
-    index: EncryptedSearchIndex,
+    index: EncryptedSearchIndex[Any, Any],
     db_pk: Any,
     token: str | None,
     old_digest: str | None,
@@ -281,6 +287,6 @@ def _write_if_unchanged(
         return bool(cursor.rowcount == 1)
 
 
-def _same_table_source_column(model: type[Model], index: EncryptedSearchIndex) -> str | None:
+def _same_table_source_column(model: type[Model], index: EncryptedSearchIndex[Any, Any]) -> str | None:
     source = cast("Field[Any, Any]", model._meta.get_field(index.source))
     return source.column if source in model._meta.local_concrete_fields else None

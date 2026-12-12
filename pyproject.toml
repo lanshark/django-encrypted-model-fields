@@ -32,6 +32,7 @@ classifiers = [
     "Framework :: Django :: 5.2",
     "Framework :: Django :: 6.0",
     "Framework :: Django :: 6.1",
+    "Typing :: Typed",
 ]
 
 [project.urls]
@@ -95,7 +96,7 @@ quote-style = "double"
 # Strict type checking of the package; see docs/adr/0006-ship-type-hints.md.
 python_version = "3.10"
 strict = true
-files = ["encrypted_model_fields"]
+files = ["encrypted_model_fields", "testapp/typing_checks.py"]
 plugins = ["mypy_django_plugin.main"]
 
 [tool.django-stubs]

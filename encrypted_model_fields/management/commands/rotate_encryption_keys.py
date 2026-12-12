@@ -3,6 +3,8 @@
 See features/encrypted-fields/adr/0006-rotate-stored-tokens.md.
 """
 
+from __future__ import annotations
+
 import dataclasses
 from typing import Any, cast
 
@@ -156,7 +158,7 @@ class Command(BaseCommand):
     def _rotate_value(
         self,
         model: type[Model],
-        field: EncryptedMixin,
+        field: EncryptedMixin[Any, Any],
         pk: Any,
         db_pk: Any,
         token: str | bytes | None,
@@ -234,14 +236,14 @@ def _first_key(configured: Any) -> Any:
     return configured[0] if isinstance(configured, (list, tuple)) else configured
 
 
-def _encrypted_fields(model: type[Model]) -> list[EncryptedMixin]:
+def _encrypted_fields(model: type[Model]) -> list[EncryptedMixin[Any, Any]]:
     """Return the model's own concrete encrypted fields (inherited ones belong to the parent)."""
     return [field for field in model._meta.local_concrete_fields if isinstance(field, EncryptedMixin)]
 
 
 def _write_if_unchanged(
     model: type[Model],
-    field: EncryptedMixin,
+    field: EncryptedMixin[Any, Any],
     db_pk: Any,
     old_token: str,
     new_token: str,
