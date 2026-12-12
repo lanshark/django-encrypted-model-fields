@@ -13,10 +13,11 @@ Packaging and Tooling (0.7.0): implemented and released on GitHub as `0.7.0` on
 on GitHub. Publishing (0.8.0): implemented; 0.8.0 was published to PyPI on
 2026-12-11. Repository and release tooling (1.0.0): issues #4,
 #5, and #6 implemented. 1.0.0 was published to GitHub and PyPI on 2026-12-11 with
-attestations. All criteria marked "(1.0.0)" are met. GitHub's Community standards
-page ticks every item except the repository description, which is a repository
-setting; the community profile API reports 85% because its `issue_template` check
-ignores YAML issue forms, which the page counts. See
+attestations. All criteria marked "(1.0.0)" are met, and GitHub's community profile
+is at 100% since the maintainer set the repository description (2026-12-11). The
+profile API's `issue_template` check stays empty, because it ignores YAML issue
+forms, but it does not affect the score; the Community standards page counts the
+forms. See
 `docs/vision.md`, Release Path.
 
 State before 0.7.0: Poetry (`poetry-core`) build with `[tool.poetry]` metadata,

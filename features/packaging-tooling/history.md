@@ -926,6 +926,36 @@ Verification:
   2026-12-11.
 - Documentation only; `uv run pre-commit run --all-files` passes.
 
+### 2026-12-11 - Community profile at 100%; correct the cause of 85%
+
+Prompt:
+
+> I set a description. / Fix PR #17.
+
+Intent:
+
+- PR #17 (merged before this fix) said the community profile API reported 85%
+  because its `issue_template` check ignores YAML issue forms. Correct it.
+
+Implementation summary:
+
+- After the maintainer set the repository description (with a homepage and topics),
+  the community profile API reports `health_percentage` 100 while
+  `files.issue_template` is still null. So the 85% came from the missing
+  description; the YAML forms only leave `issue_template` empty, which does not
+  count toward the score.
+- `feature.md` status rewritten accordingly. The previous two history entries are
+  left as written (history is append-only).
+- The API's `documentation` field now points to the repository homepage, so the
+  `tree/master/docs` link noted in the previous entry no longer appears.
+
+Verification:
+
+- `gh api repos/lanshark/django-encrypted-model-fields/community/profile` on
+  2026-12-11: `health_percentage` 100, `files.issue_template` null, every other file
+  present.
+- Documentation only; `uv run pre-commit run --all-files` passes.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.
