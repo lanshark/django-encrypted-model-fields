@@ -951,6 +951,51 @@ Verification:
   PostgreSQL and MySQL.
 - `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
 
+### 2026-12-11 - Exact-match search: design (proposed)
+
+Prompt:
+
+> I want to add the ability to search an encrypted field for an exact match. It should
+> be optional on appropriate fields. Design a solution
+>
+> examine this project: https://pypi.org/project/django-hashed-encrypted-fields/ and
+> see if there are ideas related to searching which should also be added to the design.
+>
+> Record it
+
+Intent:
+
+- Record the design for optional exact-match search as a proposed ADR and "(Planned)"
+  requirements, before any code. Implementation follows in separate approved steps.
+
+Implementation summary:
+
+- `adr/0007-exact-match-search-index.md` (Proposed): a blind index. An explicit
+  `EncryptedSearchIndex(source=...)` field stores an HMAC-SHA256 digest of the source
+  field's prepared plaintext, keyed by a new `FIELD_ENCRYPTION_SEARCH_KEY` setting
+  (a list, for rotation) with a subkey per field. `exact` and `in` on the source
+  field compare digests on the index column.
+- Reviewed django-hashed-encrypted-fields 0.1.0 (PyPI description and GitHub source,
+  read only). Adopted: index field defaults (`db_index`, `editable=False`, `null` from
+  the source, `max_length=64`); preparing lookup values exactly as saved values; a
+  W001 hint pointing to an index with `unique=True`; `app_label.Model.field` targets
+  and `--dry-run` for the rebuild command. Confirmed: UTC datetimes, a hash key
+  separate from the Fernet key, the `QuerySet.update()` limitation. Kept stricter: a
+  required search key (it falls back to unkeyed SHA-256), per-field subkeys, a key
+  list for rotation, conditional-update rebuilds instead of `save()`, Boolean
+  rejected. Not adopted: pluggable key and cipher providers, admin masking.
+- Correction to the design as first described in chat: Django admin's `"=email"`
+  search prefix uses `iexact`, not `exact` (`ModelAdmin.get_search_results`, Django
+  6.1.4), so it is not supported; `search_fields = ["email__exact"]` is. Also,
+  `save(update_fields=[...])` that lists the source field but not the index leaves
+  the index stale, like `update()`.
+- `feature.md`: "(Planned)" requirements, acceptance criteria, and open questions for
+  search. `docs/vision.md`: the roadmap item points to the ADR and targets 1.1.0.
+
+Verification:
+
+- Documentation only; `uv run pre-commit run --all-files` passes.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

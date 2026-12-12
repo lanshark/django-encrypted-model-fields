@@ -164,6 +164,43 @@ Queries:
 - Ordering by an encrypted field is not supported and is documented as such; it cannot
   be blocked through the lookup API.
 
+Exact-match search (Planned, 1.1.0; see `adr/0007-exact-match-search-index.md`):
+
+- (Planned) `EncryptedSearchIndex(source="<field>", context=None)` is an optional
+  field declared next to an encrypted field. It stores a 64-character hex
+  HMAC-SHA256 digest of the source field's prepared plaintext. Defaults:
+  `max_length=64`, `db_index=True`, `editable=False`, `null` from the source.
+  `unique=True` gives a database constraint and uniqueness validation.
+- (Planned) The index value is computed from the source field whenever it is read,
+  with the first search key, so validation, `save()`, `bulk_create()`, and
+  `loaddata` use the current value. A NULL source gives a NULL digest.
+- (Planned) The digest is of the text that is encrypted (`to_python()`,
+  `get_prep_value()`, `_to_db_plaintext()`); `EncryptedDateTimeField` values are
+  converted to UTC first. Lookup values are prepared the same way.
+- (Planned) Supported sources: Char, Text, Email, URL, UUID, the integer fields,
+  Decimal, Date, DateTime, and Time. Boolean, Float, and JSON sources are a system
+  check error.
+- (Planned) `FIELD_ENCRYPTION_SEARCH_KEY` is a urlsafe-base64 secret of at least 32
+  bytes, or a list of them, separate from `FIELD_ENCRYPTION_KEY`. Each index uses the
+  subkey `HMAC-SHA256(key, "encrypted_model_fields.search:" + context)`, where
+  `context` defaults to `"<app_label>.<model_name>.<source>"`. New digests use the
+  first key; lookups match any key. An index with no search key configured is a
+  system check error. `generate_encryption_key` can print a search key.
+- (Planned) On a source field with an index, `exact` and `in` compare digests on the
+  index column; `filter(field=None)` is `IS NULL` on the source column. Other lookups
+  and transforms, including `iexact`, still raise `FieldError`. Admin search uses
+  `search_fields = ["field__exact"]`; the `"="` prefix (`iexact`) is not supported.
+- (Planned) `manage.py rebuild_search_indexes [app_label[.Model[.field]] ...]` fills
+  in or recomputes digests from stored tokens with conditional updates in batches,
+  without `save()`. Options: `--batch-size`, `--database`, `--dry-run` (reports stale
+  rows only).
+- (Planned) System check errors for an unsupported, missing, or non-encrypted source
+  and a missing or invalid search key. The W001 hint points to an index with
+  `unique=True`.
+- (Planned) Writes that bypass `save()` leave the index stale and are documented:
+  `QuerySet.update()` of the source, `bulk_update()` and `save(update_fields=...)`
+  without the index field, and raw SQL.
+
 ## Acceptance Criteria
 
 - Every field type in `testapp.models.TestModel` round-trips its value, including
@@ -219,15 +256,34 @@ Queries:
   `EncryptedMixin`, `EncryptedNumberMixin`, `CRYPTER`, or underscore names, and that
   `from encrypted_model_fields.fields import *` works with no key configured.
 
+- (Planned, 1.1.0) With an index on `enc_char_field`, `filter(enc_char_field="x")`,
+  `filter(enc_char_field__in=[...])`, and `get_or_create(enc_char_field="x")` find the
+  right rows on SQLite, PostgreSQL, and MySQL, using the index column; `iexact`
+  and `contains` still raise `FieldError`; fields without an index are unchanged.
+- (Planned, 1.1.0) Lookup values prepared differently from saved values still match:
+  `filter(age="30")`, `Decimal("1.5")` with `decimal_places=2`, and a datetime saved
+  aware and searched in another time zone. `filter(field=None)` returns rows with NULL.
+- (Planned, 1.1.0) With search keys `[B, A]`, rows indexed with `A` are found;
+  `rebuild_search_indexes` re-indexes them with `B`, after which `[B]` alone finds
+  them. `--dry-run` reports stale rows and writes nothing.
+- (Planned, 1.1.0) `unique=True` on an index rejects a duplicate value in
+  `full_clean()` and in the database.
+- (Planned, 1.1.0) A Boolean source, a missing source, and a missing search key each
+  give a system check error.
+
 ## Constraints
 
 - Encryption is Fernet from `cryptography`; no other cipher is supported.
 - Fernet tokens are randomized, so equal plaintexts never produce equal ciphertexts.
-  Searchable encryption is a roadmap item and needs its own design and ADR.
+  Exact-match search is planned through a separate HMAC index column (ADR 0007,
+  Proposed); the encrypted columns stay Fernet tokens.
 - Behavior changes are released together in 0.7.0 and listed in the CHANGELOG.
 - Fixtures that contain ciphertext stop loading in 0.7.0 (`dumpdata` writes
   plaintext, so normal fixture round-trips are unaffected).
 
 ## Open Questions
 
-- None at present.
+- Exact-match search (ADR 0007): whether to add a `searchable=True` shortcut over
+  the explicit index field, a queryset mixin that keeps the index in step for
+  `update()` and `bulk_update()`, and case-insensitive matching (`iexact`) through a
+  normalization option. None of these is part of the first version.
