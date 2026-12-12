@@ -1051,6 +1051,60 @@ Verification:
 - `uv run pytest`: 131 passed (SQLite). The step adds no database code.
 - `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
 
+### 2026-12-12 - Exact-match search: step 2 (index field and checks)
+
+Prompt:
+
+> Commit, start step 2
+
+Intent:
+
+- Add `EncryptedSearchIndex` with its computed value and the system checks from
+  ADR 0007. Lookups through the source field come in step 3.
+
+Implementation summary:
+
+- `encrypted_model_fields/fields.py`:
+  - `EncryptedMixin._search_text(value)`: `to_python()`, `get_prep_value()`,
+    `_to_db_plaintext()`, or None. `EncryptedDateTimeField` converts aware values to
+    UTC first. `_search_supported` is False on Boolean, Float, and JSON fields.
+  - `EncryptedSearchIndex(source, context=None, null=None)`, a `CharField` with
+    defaults `max_length=64`, `db_index=True`, `editable=False`, `blank=True`. `null`
+    defaults to the source's, copied when the field is added and again on
+    `class_prepared` (the index may be declared before its source). `search_context`
+    is `context` or `"<app_label>.<model_name>.<source>"`. `deconstruct()` always
+    writes `null` and leaves out only this field's own defaults. Added to `__all__`.
+  - `_SearchIndexDescriptor` (a `DeferredAttribute` with `__set__`, so it is a data
+    descriptor) returns the digest of the source's current value with the first key.
+    Assigned values are kept in the instance dict (so the field is not treated as
+    deferred) but never returned. An invalid source value gives None; the source
+    field reports the error.
+  - Checks: `E001` source missing or not encrypted, `E002` unsupported source type,
+    `E003` missing or invalid search key. The W001 hint suggests an index with
+    `unique=True`.
+- `testapp`: `FIELD_ENCRYPTION_SEARCH_KEY` (test-only key) in settings;
+  `SearchModel` with seven indexes (one declared before its source, one with a fixed
+  context, one unique); migration `0006_search_model`.
+- Tests: `testapp/test_search_index.py` (new, 30 tests): defaults, null copying,
+  contexts, `deconstruct()` round trips, migrations up to date, computed values,
+  preparation (`"30"`, Decimal rounding, date and UUID strings, the same moment in
+  three time zones, naive datetimes), ignored assignment, invalid source values,
+  missing key, stored digests after `save()`/`bulk_create()`/fixture round trip,
+  loaded instances not deferred, unique validation and constraint (several NULLs
+  allowed), `rotate_encryption_keys` leaving indexes alone, and each check.
+  `test_public_api.py` lists the new public name; the "setting not defined" test in
+  `test_search_keys.py` is removed (testapp now defines the key; `None` covers the
+  same path).
+- Found while testing: `DeferredAttribute` is a non-data descriptor, so the instance
+  dict shadowed the computed value until `__set__` was added.
+
+Verification:
+
+- `uv run pytest`: 160 passed on SQLite, on PostgreSQL 18 (podman, port 15418), and
+  on MySQL 8.4 (python:3.14 container with `--group mysql`). Containers stopped
+  afterwards.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

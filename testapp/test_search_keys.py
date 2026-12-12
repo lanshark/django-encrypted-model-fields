@@ -50,12 +50,6 @@ class SearchKeySettingTests(SimpleTestCase):
             ):
                 fields._get_search_keys()
 
-    def test_setting_not_defined_raises(self):
-        # testapp/settings.py does not define FIELD_ENCRYPTION_SEARCH_KEY.
-        fields._reset_search_keys(setting="FIELD_ENCRYPTION_SEARCH_KEY")
-        with self.assertRaisesMessage(ImproperlyConfigured, "FIELD_ENCRYPTION_SEARCH_KEY must be defined"):
-            fields._get_search_keys()
-
     def test_invalid_base64_raises_without_the_key(self):
         bad = "not base64!" + KEY_A
         with (

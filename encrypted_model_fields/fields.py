@@ -1,4 +1,5 @@
 import base64
+import datetime
 import hashlib
 import hmac
 import itertools
@@ -8,12 +9,14 @@ import cryptography.fernet
 import django.db.models
 from django.conf import settings
 from django.core import checks, validators
-from django.core.exceptions import FieldDoesNotExist, FieldError, ImproperlyConfigured
+from django.core.exceptions import FieldDoesNotExist, FieldError, ImproperlyConfigured, ValidationError
 from django.core.signals import setting_changed
 from django.db.backends.base.operations import BaseDatabaseOperations
 from django.db.backends.utils import format_number
 from django.db.models.expressions import Case, Col, F, Value, When
 from django.db.models.functions import Cast
+from django.db.models.query_utils import DeferredAttribute
+from django.db.models.signals import class_prepared
 from django.dispatch import receiver
 from django.utils import timezone
 from django.utils.functional import cached_property
@@ -36,6 +39,7 @@ __all__ = [
     "EncryptedPositiveBigIntegerField",
     "EncryptedPositiveIntegerField",
     "EncryptedPositiveSmallIntegerField",
+    "EncryptedSearchIndex",
     "EncryptedSmallIntegerField",
     "EncryptedTextField",
     "EncryptedTimeField",
@@ -234,6 +238,9 @@ def _output_field(expression):
 
 
 class EncryptedMixin:
+    # Whether an EncryptedSearchIndex may use this field as its source (ADR 0007).
+    _search_supported = True
+
     def get_lookup(self, lookup_name):
         if lookup_name not in _ALLOWED_LOOKUPS:
             raise FieldError(
@@ -264,7 +271,7 @@ class EncryptedMixin:
             warnings.append(
                 checks.Warning(
                     "unique=True has no effect on an encrypted field, and uniqueness validation will fail.",
-                    hint=hint,
+                    hint=f"{hint} To make values unique, add an EncryptedSearchIndex(source=...) with unique=True.",
                     obj=self,
                     id="encrypted_model_fields.W001",
                 )
@@ -360,6 +367,17 @@ class EncryptedMixin:
         """Convert a prepared, non-None Python value to the text that is encrypted."""
         return str(value)
 
+    def _search_text(self, value) -> str | None:
+        """Return the text a search index hashes for value, or None for NULL.
+
+        It is the text that is encrypted, so saved and searched values match. See
+        features/encrypted-fields/adr/0007-exact-match-search-index.md.
+        """
+        value = self.get_prep_value(self.to_python(value))
+        if value is None:
+            return None
+        return self._to_db_plaintext(value)
+
     def get_db_prep_value(self, value, connection, prepared=False):
         # The stored form is always the encrypted token. Django 5.2.0 compiles the
         # Value()s inside bulk_update()'s CASE with get_db_prep_value instead of
@@ -396,6 +414,15 @@ class EncryptedDateTimeField(EncryptedMixin, django.db.models.DateTimeField):
         # adapted value (SQLite and MySQL drop the offset). See ADR 0002.
         return value.isoformat()
 
+    def _search_text(self, value) -> str | None:
+        # The same moment gives the same digest whatever its offset (ADR 0007).
+        value = self.get_prep_value(self.to_python(value))
+        if value is None:
+            return None
+        if timezone.is_aware(value):
+            value = value.astimezone(datetime.timezone.utc)
+        return self._to_db_plaintext(value)
+
     def _from_db_plaintext(self, value, connection):
         # Rows written before 0.7.0 on SQLite and MySQL have no offset and are in the
         # connection's time zone, which is how Django itself reads these backends.
@@ -420,6 +447,9 @@ class EncryptedEmailField(EncryptedMixin, django.db.models.EmailField):
 
 
 class EncryptedBooleanField(EncryptedMixin, django.db.models.BooleanField):
+    # Two values: a digest would reveal the value (ADR 0007).
+    _search_supported = False
+
     def _to_db_plaintext(self, value) -> str:
         return "1" if value else "0"
 
@@ -472,6 +502,9 @@ class EncryptedDecimalField(EncryptedMixin, django.db.models.DecimalField):
 
 
 class EncryptedFloatField(EncryptedMixin, django.db.models.FloatField):
+    # Float equality is unreliable (ADR 0007).
+    _search_supported = False
+
     pass
 
 
@@ -488,6 +521,9 @@ class EncryptedTimeField(EncryptedMixin, django.db.models.TimeField):
 
 
 class EncryptedJSONField(EncryptedMixin, django.db.models.JSONField):
+    # JSON has no single canonical text to hash (ADR 0007).
+    _search_supported = False
+
     # Stored as JSON text with the field's encoder and decoder, not the backend's
     # JSON adaptation. See features/encrypted-fields/adr/0004-store-decimal-and-json-values.md.
     def _to_db_plaintext(self, value) -> str:
@@ -499,3 +535,141 @@ class EncryptedJSONField(EncryptedMixin, django.db.models.JSONField):
     def _check_supported(self, databases):
         # The column is text, so the database does not need JSON support.
         return []
+
+
+class _SearchIndexDescriptor(DeferredAttribute):
+    """Read the index value from the source field, so it is never out of date.
+
+    Values assigned (from the database or the constructor) are kept in the instance
+    dict, so Django does not treat the field as deferred, but they are not returned.
+    """
+
+    def __get__(self, instance, cls=None):
+        if instance is None:
+            return self
+        return self.field._digest_for(instance)
+
+    def __set__(self, instance, value):
+        # Defining __set__ makes this a data descriptor, so __get__ is used even though
+        # the instance dict holds a value.
+        instance.__dict__[self.field.attname] = value
+
+
+class EncryptedSearchIndex(django.db.models.CharField):
+    """A blind index that makes exact-match lookups on an encrypted field possible.
+
+    Stores the hex HMAC-SHA256 digest of the source field's value, keyed by
+    FIELD_ENCRYPTION_SEARCH_KEY. See features/encrypted-fields/adr/0007-exact-match-search-index.md.
+
+    Args:
+        source: The name of the encrypted field on the same model.
+        context: Text that selects this index's subkey. Defaults to
+            "<app_label>.<model_name>.<source>"; set it to keep digests valid when the
+            model or field is renamed.
+        null: Whether the column allows NULL. Defaults to the source field's null.
+    """
+
+    descriptor_class = _SearchIndexDescriptor
+    _DEFAULTS = {"max_length": 64, "db_index": True, "editable": False, "blank": True}
+
+    def __init__(self, *args, source: str, context: str | None = None, null: bool | None = None, **kwargs):
+        self.source = source
+        self.context = context
+        self._null_from_source = null is None
+        for key, default in self._DEFAULTS.items():
+            kwargs.setdefault(key, default)
+        super().__init__(*args, null=bool(null), **kwargs)
+
+    def contribute_to_class(self, cls, name, *args, **kwargs):
+        super().contribute_to_class(cls, name, *args, **kwargs)
+        if self._null_from_source:
+            # The source may be declared after the index, so also copy once the whole
+            # model is prepared.
+            self._copy_null_from_source(cls)
+            class_prepared.connect(self._copy_null_from_source, sender=cls)
+
+    def _copy_null_from_source(self, sender, **kwargs) -> None:
+        source = self._source_field()
+        if source is not None:
+            self.null = source.null
+
+    def _source_field(self) -> django.db.models.Field | None:
+        try:
+            return self.model._meta.get_field(self.source)
+        except FieldDoesNotExist:
+            return None
+
+    @property
+    def search_context(self) -> str:
+        """The text that selects this index's subkey."""
+        if self.context is not None:
+            return self.context
+        return f"{self.model._meta.label_lower}.{self.source}"
+
+    def _digest_for(self, instance) -> str | None:
+        source = self._source_field()
+        if not isinstance(source, EncryptedMixin):
+            return None  # Reported by the E001 check.
+        try:
+            text = source._search_text(getattr(instance, source.attname))
+        except (ValidationError, TypeError, ValueError):
+            # An invalid source value: the source field reports it on validation or save.
+            return None
+        if text is None:
+            return None
+        return _search_digest(text, self.search_context)
+
+    def deconstruct(self):
+        name, path, args, kwargs = super().deconstruct()
+        kwargs["source"] = self.source
+        if self.context is not None:
+            kwargs["context"] = self.context
+        # null is written explicitly, as resolved from the source, so migrations show it
+        # and change when the source's null changes.
+        kwargs["null"] = self.null
+        # Leave out this field's own defaults; write any other value, even one that
+        # equals Field's default (which Field.deconstruct leaves out).
+        for key, default in self._DEFAULTS.items():
+            value = getattr(self, key)
+            if value == default:
+                kwargs.pop(key, None)
+            else:
+                kwargs[key] = value
+        return name, path, args, kwargs
+
+    def check(self, **kwargs):
+        return [*super().check(**kwargs), *self._check_search_index()]
+
+    def _check_search_index(self) -> list[checks.CheckMessage]:
+        source = self._source_field()
+        if source is None or not isinstance(source, EncryptedMixin):
+            return [
+                checks.Error(
+                    f"EncryptedSearchIndex source '{self.source}' is not an encrypted field on "
+                    f"{self.model._meta.label}.",
+                    obj=self,
+                    id="encrypted_model_fields.E001",
+                )
+            ]
+        errors = []
+        if not source._search_supported:
+            errors.append(
+                checks.Error(
+                    f"{type(source).__name__} cannot have an EncryptedSearchIndex.",
+                    hint="Boolean, Float, and JSON fields have too few values or no exact text to compare.",
+                    obj=self,
+                    id="encrypted_model_fields.E002",
+                )
+            )
+        try:
+            _get_search_keys()
+        except ImproperlyConfigured as e:
+            errors.append(
+                checks.Error(
+                    str(e),
+                    hint="Generate a key with 'manage.py generate_encryption_key --search'.",
+                    obj=self,
+                    id="encrypted_model_fields.E003",
+                )
+            )
+        return errors

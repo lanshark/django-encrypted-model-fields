@@ -37,3 +37,26 @@ class InheritedModel(TestModel):
 
     def __str__(self) -> str:
         return f"InheritedModel {self.pk}"
+
+
+class SearchModel(django.db.models.Model):
+    """Encrypted fields with search indexes (features/encrypted-fields/adr/0007-exact-match-search-index.md)."""
+
+    # The index is declared before its source, to check that null is copied anyway.
+    email_index = fields.EncryptedSearchIndex(source="email", unique=True)
+    email = fields.EncryptedEmailField(null=True)
+    code = fields.EncryptedCharField(max_length=20)
+    code_index = fields.EncryptedSearchIndex(source="code", context="testapp.fixed-context")
+    number = fields.EncryptedIntegerField(null=True)
+    number_index = fields.EncryptedSearchIndex(source="number")
+    amount = fields.EncryptedDecimalField(max_digits=5, decimal_places=2, null=True)
+    amount_index = fields.EncryptedSearchIndex(source="amount")
+    moment = fields.EncryptedDateTimeField(null=True)
+    moment_index = fields.EncryptedSearchIndex(source="moment")
+    day = fields.EncryptedDateField(null=True)
+    day_index = fields.EncryptedSearchIndex(source="day")
+    token = fields.EncryptedUUIDField(null=True)
+    token_index = fields.EncryptedSearchIndex(source="token")
+
+    def __str__(self) -> str:
+        return f"SearchModel {self.pk}"

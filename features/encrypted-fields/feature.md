@@ -187,7 +187,8 @@ Exact-match search (Planned, 1.1.0; see `adr/0007-exact-match-search-index.md`):
   first key; lookups match any key. An index with no search key configured is a
   system check error. `generate_encryption_key --search` prints a search key. (Key
   parsing, subkeys, digests, and `--search` are implemented, step 1 of 1.1.0; the
-  index field and checks are not yet.)
+  index field, its computed value, and the checks E001–E003, step 2. Lookups and the
+  rebuild command are not yet.)
 - (Planned) On a source field with an index, `exact` and `in` compare digests on the
   index column; `filter(field=None)` is `IS NULL` on the source column. Other lookups
   and transforms, including `iexact`, still raise `FieldError`. Admin search uses
