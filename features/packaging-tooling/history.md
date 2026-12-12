@@ -893,6 +893,39 @@ Verification:
   workflow `publish.yml`, environment `pypi`.
 - Documentation only; `uv run pre-commit run --all-files` passes.
 
+### 2026-12-11 - Correct the community profile note
+
+Prompt:
+
+> Check the community profile on GitHub. / Correct the docs.
+
+Intent:
+
+- Correct the statement, made in "Prepare release 1.0.0" and repeated in
+  `feature.md`, that the community profile shows 85% "only because GitHub does not
+  count YAML issue forms as issue templates".
+
+Implementation summary:
+
+- The statement held for the community profile API only. GitHub's public Community
+  standards page (`/community`, checked in the browser) ticks README, code of
+  conduct, contributing, license, security policy, issue templates, and pull request
+  template; its only unticked item is the repository description, which is unset
+  (as are the homepage and topics). The API's `files.issue_template` is null and its
+  `health_percentage` is 85.
+- `feature.md` status and the community profile acceptance criterion now say this.
+  The earlier history entry is left as written (history is append-only).
+- Noticed, not changed: the API's `documentation` field points to
+  `tree/master/docs`, but the default branch is `main`. Setting the description is a
+  repository setting for the maintainer.
+
+Verification:
+
+- Community standards page text and screenshot, and
+  `gh api repos/lanshark/django-encrypted-model-fields/community/profile`, on
+  2026-12-11.
+- Documentation only; `uv run pre-commit run --all-files` passes.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.
