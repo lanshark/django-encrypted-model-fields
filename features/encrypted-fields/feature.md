@@ -276,7 +276,7 @@ Exact-match search (Planned, 1.1.0; see `adr/0007-exact-match-search-index.md`):
 - Encryption is Fernet from `cryptography`; no other cipher is supported.
 - Fernet tokens are randomized, so equal plaintexts never produce equal ciphertexts.
   Exact-match search is planned through a separate HMAC index column (ADR 0007,
-  Proposed); the encrypted columns stay Fernet tokens.
+  accepted 2026-12-11); the encrypted columns stay Fernet tokens.
 - Behavior changes are released together in 0.7.0 and listed in the CHANGELOG.
 - Fixtures that contain ciphertext stop loading in 0.7.0 (`dumpdata` writes
   plaintext, so normal fixture round-trips are unaffected).

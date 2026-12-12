@@ -996,6 +996,26 @@ Verification:
 
 - Documentation only; `uv run pre-commit run --all-files` passes.
 
+### 2026-12-11 - Exact-match search: ADR 0007 accepted; step 1 plan
+
+Prompt:
+
+> Accept, plan step 1
+
+Implementation summary:
+
+- `adr/0007-exact-match-search-index.md` Status: Accepted (2026-12-11).
+  `adr/0003-reject-lookups-on-encrypted-fields.md` Status notes the exception ADR 0007
+  adds (the ADR text is unchanged). `docs/architecture.md` Decided Changes and
+  `docs/vision.md` Future roadmap record the decision for 1.1.0; the `feature.md`
+  constraint no longer says "Proposed".
+- Step 1 (search key and digest functions) is planned and awaiting approval; no code
+  yet.
+
+Verification:
+
+- Documentation only; `uv run pre-commit run --all-files` passes.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

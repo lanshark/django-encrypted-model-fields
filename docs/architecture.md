@@ -143,6 +143,13 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
   `connection.timezone` (UTC unless the database sets `TIME_ZONE`), which also corrects
   rows already written on SQLite and MySQL. New saves store an ISO 8601 string that
   includes the offset.
+- **Exact-match search** (decided 2026-12-11, planned for 1.1.0). An optional
+  `EncryptedSearchIndex(source=...)` field stores an HMAC-SHA256 "blind index" of an
+  encrypted field's prepared plaintext, keyed by a separate
+  `FIELD_ENCRYPTION_SEARCH_KEY` with a subkey per field. `exact` and `in` on the
+  source field compare digests on the index column; a `rebuild_search_indexes`
+  command fills in and recomputes digests. See
+  `features/encrypted-fields/adr/0007-exact-match-search-index.md`.
 - **Key rotation command** (done for 1.0.0, 2026-12-11). `rotate_encryption_keys` re-encrypts every
   encrypted field with the newest key via `MultiFernet.rotate()`, in batches, on the
   stored tokens, with conditional updates so concurrent writes are not lost. See
