@@ -259,6 +259,12 @@ class EncryptedMixin:
         """Convert a prepared, non-None Python value to the text that is encrypted."""
         return str(value)
 
+    def get_db_prep_value(self, value, connection, prepared=False):
+        # The stored form is always the encrypted token. Django 5.2.0 compiles the
+        # Value()s inside bulk_update()'s CASE with get_db_prep_value instead of
+        # get_db_prep_save, which would write plaintext.
+        return self.get_db_prep_save(value, connection)
+
     def get_internal_type(self):
         return "TextField"
 

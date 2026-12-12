@@ -827,6 +827,37 @@ Verification:
 - The only warning is Django 5.2's `forms.URLField` notice (see the new field types,
   step 1).
 
+### 2026-12-11 - Key rotation command: CI fix for Django 5.2.0
+
+Prompt:
+
+> Check CI on PR 12.
+
+Intent:
+
+- Fix the one failing CI job, "SQLite / lowest supported versions"
+  (`uv run --isolated --resolution lowest-direct`: Python 3.10, Django 5.2.0,
+  cryptography 42.0.0), where `test_bulk_update` raised `DecryptionError`.
+
+Implementation summary:
+
+- Cause: Django 5.2.0 compiles the `Value(..., output_field=field)` inside
+  `bulk_update()`'s `CASE` with `field.get_db_prep_value` instead of
+  `get_db_prep_save` (later 5.2 patch releases use the save path), so
+  `bulk_update()` wrote plaintext (`CASE WHEN ... THEN 'first'`, stored as `first`).
+- `EncryptedMixin.get_db_prep_value` now returns `get_db_prep_save(value)`, so the
+  stored form is the encrypted token on both paths.
+- `testapp/test_expressions.py`: `TestDbPrepValue` checks `get_db_prep_value`
+  encrypts and keeps `None`. `feature.md` requirement added.
+
+Verification:
+
+- Reproduced locally with CI's command (`--resolution lowest-direct`, Python 3.10):
+  failed before, 104 passed after.
+- `uv run pytest`: 105 passed (SQLite, Python 3.15, Django 6.1).
+- PostgreSQL and MySQL: to be run by CI on the PR.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

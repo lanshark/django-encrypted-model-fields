@@ -118,6 +118,8 @@ Saving and loading:
     these.
   - Any other expression (for example `F()` to a plain field, `Lower()`, `Concat()`,
     or a subquery) raises `FieldError`, because the database cannot encrypt.
+  - `get_db_prep_value` returns the encrypted token, like `get_db_prep_save`, because
+    Django 5.2.0 prepares the `Value`s inside `bulk_update()`'s `CASE` with it.
 - Values are decrypted only when loaded from the database
   (`from_db_value`). `to_python` performs type conversion only and never decrypts.
 - A stored value that cannot be decrypted raises

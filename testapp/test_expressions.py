@@ -104,6 +104,16 @@ class TestAllowedExpressions(TestCase):
         self.assertStoredEncrypted(second, "enc_integer_field", "-7")
 
 
+class TestDbPrepValue(TestCase):
+    def test_get_db_prep_value_encrypts(self):
+        # Django 5.2.0 prepares bulk_update()'s values with get_db_prep_value.
+        field = models.TestModel._meta.get_field("enc_integer_field")
+        token = field.get_db_prep_value(7, connection)
+        self.assertTrue(token.startswith("gAAAAA"))
+        self.assertEqual(decrypt_str(token), "7")
+        self.assertIsNone(field.get_db_prep_value(None, connection))
+
+
 class TestRejectedExpressions(TestCase):
     # Each rejected call runs in a savepoint: the error is raised inside Django's
     # atomic(savepoint=False) block, which would otherwise break the test transaction.
