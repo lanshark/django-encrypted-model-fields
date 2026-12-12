@@ -1105,6 +1105,49 @@ Verification:
   afterwards.
 - `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
 
+### 2026-12-12 - Exact-match search: step 3 (exact and in lookups)
+
+Prompt:
+
+> Commit, start step 3
+
+Intent:
+
+- Make `exact` and `in` on a field with an `EncryptedSearchIndex` compare digests on
+  the index column (ADR 0007); other lookups keep raising `FieldError`.
+
+Implementation summary:
+
+- `encrypted_model_fields/fields.py`:
+  - `EncryptedMixin.get_lookup()` returns `_SearchExact` or `_SearchIn` for `exact`
+    and `in` when `_search_index()` finds an `EncryptedSearchIndex` whose source is the
+    field; the `FieldError` for other lookups says which lookups the field supports.
+  - `_SearchExact` and `_SearchIn` prepare the value with the source field's
+    `_search_text()` when the lookup is built (so invalid values raise then), and
+    compile to `index = %s` or `index IN (...)` with one digest per value and search
+    key. `exact=None` keeps Django's conversion to `IS NULL` on the source column;
+    `None` in an `in` list is dropped; an empty list matches nothing. Expressions,
+    `F()`, and subqueries as values raise `FieldError`.
+  - `EncryptedSearchIndex.pre_save()` is overridden (returning the computed value).
+    Django's `update_or_create()` adds fields that override `pre_save` to the
+    `update_fields` it saves, so the index follows the changed source; without it the
+    test caught a stale index.
+- `testapp/test_search_lookups.py` (new, 23 tests): exact matches and misses, the SQL
+  uses the index column, the fixed context, `exact=None`, `exclude()` keeping NULL
+  rows, `Q` objects, `get_or_create()`/`update_or_create()`, searching after the
+  source changes, `in` (several values, `None`, empty), lookup values prepared like
+  saved values (integer string, Decimal rounding, another time zone, date and UUID
+  strings), invalid values, key rotation (`[B, A]` finds rows indexed with `A`; `[B]`
+  alone does not), unsupported lookups and expressions, fields without an index
+  unchanged, querying the index column with a digest, and admin search with
+  `search_fields = ["email__exact", "number__exact"]` (`"=email"` raises).
+
+Verification:
+
+- `uv run pytest`: 183 passed on SQLite, PostgreSQL 18, and MySQL 8.4 (podman;
+  containers stopped afterwards).
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

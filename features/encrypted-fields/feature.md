@@ -156,7 +156,8 @@ Queries:
 
 - Lookups and transforms other than `isnull` on an encrypted field raise
   `django.core.exceptions.FieldError` with a message explaining that encrypted values
-  cannot be queried. See ADR 0003. This includes `filter(field=None)`, because Django
+  cannot be queried. See ADR 0003. A field with an `EncryptedSearchIndex` also
+  supports `exact` and `in` (see Exact-match search, below). This includes `filter(field=None)`, because Django
   looks up `exact` before converting it to `isnull`; use `field__isnull=True`.
 - System checks warn when an encrypted field sets `unique=True`
   (`encrypted_model_fields.W001`), `db_index=True` (`W002`), or `primary_key=True`
@@ -187,8 +188,8 @@ Exact-match search (Planned, 1.1.0; see `adr/0007-exact-match-search-index.md`):
   first key; lookups match any key. An index with no search key configured is a
   system check error. `generate_encryption_key --search` prints a search key. (Key
   parsing, subkeys, digests, and `--search` are implemented, step 1 of 1.1.0; the
-  index field, its computed value, and the checks E001–E003, step 2. Lookups and the
-  rebuild command are not yet.)
+  index field, its computed value, and the checks E001–E003, step 2; `exact` and `in`
+  lookups, step 3. The rebuild command is not yet.)
 - (Planned) On a source field with an index, `exact` and `in` compare digests on the
   index column; `filter(field=None)` is `IS NULL` on the source column. Other lookups
   and transforms, including `iexact`, still raise `FieldError`. Admin search uses
@@ -200,6 +201,9 @@ Exact-match search (Planned, 1.1.0; see `adr/0007-exact-match-search-index.md`):
 - (Planned) System check errors for an unsupported, missing, or non-encrypted source
   and a missing or invalid search key. The W001 hint points to an index with
   `unique=True`.
+- (Planned) `get_or_create()` and `update_or_create()` work; `update_or_create()`
+  includes the index in the fields it saves, because the index field overrides
+  `pre_save()`.
 - (Planned) Writes that bypass `save()` leave the index stale and are documented:
   `QuerySet.update()` of the source, `bulk_update()` and `save(update_fields=...)`
   without the index field, and raw SQL.

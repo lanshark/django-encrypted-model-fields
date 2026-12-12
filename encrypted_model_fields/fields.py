@@ -9,12 +9,19 @@ import cryptography.fernet
 import django.db.models
 from django.conf import settings
 from django.core import checks, validators
-from django.core.exceptions import FieldDoesNotExist, FieldError, ImproperlyConfigured, ValidationError
+from django.core.exceptions import (
+    EmptyResultSet,
+    FieldDoesNotExist,
+    FieldError,
+    ImproperlyConfigured,
+    ValidationError,
+)
 from django.core.signals import setting_changed
 from django.db.backends.base.operations import BaseDatabaseOperations
 from django.db.backends.utils import format_number
 from django.db.models.expressions import Case, Col, F, Value, When
 from django.db.models.functions import Cast
+from django.db.models.lookups import Exact, In
 from django.db.models.query_utils import DeferredAttribute
 from django.db.models.signals import class_prepared
 from django.dispatch import receiver
@@ -227,6 +234,8 @@ def _allow_plaintext() -> bool:
 
 # Lookups that work on encrypted columns: NULL is stored as NULL, not encrypted.
 _ALLOWED_LOOKUPS = frozenset({"isnull"})
+# Lookups that also work on a field with an EncryptedSearchIndex (ADR 0007).
+_SEARCH_LOOKUPS = frozenset({"exact", "in"})
 
 
 def _output_field(expression):
@@ -242,12 +251,28 @@ class EncryptedMixin:
     _search_supported = True
 
     def get_lookup(self, lookup_name):
-        if lookup_name not in _ALLOWED_LOOKUPS:
-            raise FieldError(
-                f"{self} is encrypted and cannot be queried with '{lookup_name}'. Encrypted values are "
-                "randomized, so only the 'isnull' lookup is supported."
-            )
-        return super().get_lookup(lookup_name)
+        if lookup_name in _ALLOWED_LOOKUPS:
+            return super().get_lookup(lookup_name)
+        has_index = self._search_index() is not None
+        if has_index and lookup_name == "exact":
+            return _SearchExact
+        if has_index and lookup_name == "in":
+            return _SearchIn
+        supported = "'exact', 'in', and 'isnull' lookups are" if has_index else "'isnull' lookup is"
+        raise FieldError(
+            f"{self} is encrypted and cannot be queried with '{lookup_name}'. Encrypted values are "
+            f"randomized, so only the {supported} supported."
+        )
+
+    def _search_index(self) -> "EncryptedSearchIndex | None":
+        """Return the EncryptedSearchIndex whose source is this field, if any."""
+        model = getattr(self, "model", None)
+        if model is None:
+            return None
+        for field in model._meta.fields:
+            if isinstance(field, EncryptedSearchIndex) and field.source == self.name:
+                return field
+        return None
 
     def get_transform(self, lookup_name):
         raise FieldError(f"{self} is encrypted and does not support the '{lookup_name}' transform.")
@@ -606,6 +631,11 @@ class EncryptedSearchIndex(django.db.models.CharField):
             return self.context
         return f"{self.model._meta.label_lower}.{self.source}"
 
+    def pre_save(self, model_instance, add):
+        # Overriding pre_save also makes update_or_create() add this field to the
+        # update_fields it saves, so the index follows a changed source.
+        return getattr(model_instance, self.attname)
+
     def _digest_for(self, instance) -> str | None:
         source = self._source_field()
         if not isinstance(source, EncryptedMixin):
@@ -673,3 +703,62 @@ class EncryptedSearchIndex(django.db.models.CharField):
                 )
             )
         return errors
+
+
+class _SearchLookupMixin:
+    """Compare digests on the source field's search index instead of the encrypted column.
+
+    The value is prepared as a saved value would be when the lookup is built, so an
+    invalid value raises then, as it would for the unencrypted field. Digests are
+    computed when the query is compiled, with every configured search key.
+    """
+
+    def _search_text(self, value) -> str | None:
+        if hasattr(value, "resolve_expression"):
+            raise FieldError(
+                f"{self.lhs.output_field} is encrypted and can only be compared with Python values, not {value!r}."
+            )
+        return self.lhs.output_field._search_text(value)
+
+    def _index_sql(self, compiler, connection) -> tuple[str, list]:
+        if not isinstance(self.lhs, Col):
+            raise FieldError(f"{self.lhs!r} cannot be searched through an encrypted search index.")
+        index = self.lhs.output_field._search_index()
+        return compiler.compile(index.get_col(self.lhs.alias))
+
+    def _digests(self, texts) -> list[str]:
+        context = self.lhs.output_field._search_index().search_context
+        return [digest for text in texts for digest in _search_digests(text, context)]
+
+    def _match_sql(self, compiler, connection, texts) -> tuple[str, list]:
+        lhs_sql, lhs_params = self._index_sql(compiler, connection)
+        digests = self._digests(texts)
+        if len(digests) == 1:
+            return f"{lhs_sql} = %s", [*lhs_params, *digests]
+        return f"{lhs_sql} IN ({', '.join(['%s'] * len(digests))})", [*lhs_params, *digests]
+
+
+class _SearchExact(_SearchLookupMixin, Exact):
+    def get_prep_lookup(self):
+        # None is kept, so Django turns exact=None into isnull on the source column.
+        return self._search_text(self.rhs)
+
+    def as_sql(self, compiler, connection):
+        return self._match_sql(compiler, connection, [self.rhs])
+
+
+class _SearchIn(_SearchLookupMixin, In):
+    def get_prep_lookup(self):
+        if hasattr(self.rhs, "resolve_expression"):
+            raise FieldError(
+                f"{self.lhs.output_field} is encrypted and can only be compared with a list of Python values."
+            )
+        # None never matches in SQL IN, so it is dropped, as Django does.
+        texts = {self._search_text(value) for value in self.rhs if value is not None}
+        texts.discard(None)
+        return tuple(sorted(texts))
+
+    def as_sql(self, compiler, connection):
+        if not self.rhs:
+            raise EmptyResultSet
+        return self._match_sql(compiler, connection, self.rhs)
