@@ -863,6 +863,36 @@ Verification:
 - `uv run pytest`: 111 passed.
 - `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
 
+### 2026-12-11 - Record the 1.0.0 release
+
+Prompt:
+
+> Update the docs. (After the 1.0.0 release: tag and GitHub release `1.0.0` on merge
+> commit `1fa0fa5`, publish run 48923059127, `pypi` environment approved by the
+> maintainer.)
+
+Implementation summary:
+
+- `docs/vision.md` Release Path and `features/packaging-tooling/feature.md` status
+  record that 1.0.0 was released on GitHub and PyPI on 2026-12-11 (22:15 EST; PyPI
+  shows 2026-12-12 03:15 UTC). The attestation criterion is recorded as met, so all
+  "(1.0.0)" packaging criteria are met. `features/encrypted-fields/feature.md` status
+  says the 1.0.0 work is released.
+
+Verification:
+
+- Publish run 48923059127: "Build and test the distribution" and "Upload to PyPI"
+  succeeded; the upload log shows "Generating and uploading digital attestations" and
+  in-toto statements for `django_encrypted_model_fields-1.0.0-py3-none-any.whl`
+  (sha256 `20f64e08…`) and `django_encrypted_model_fields-1.0.0.tar.gz`
+  (`cf217d85…`).
+- PyPI JSON API: release 1.0.0 lists both files with those hashes, and the project's
+  latest version is 1.0.0 (the project endpoint briefly served a cached 0.8.0).
+- PyPI integrity API (`/integrity/django-encrypted-model-fields/1.0.0/<file>/provenance`):
+  one attestation per file, publisher GitHub `lanshark/django-encrypted-model-fields`,
+  workflow `publish.yml`, environment `pypi`.
+- Documentation only; `uv run pre-commit run --all-files` passes.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

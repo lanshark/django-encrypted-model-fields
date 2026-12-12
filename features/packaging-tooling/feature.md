@@ -12,11 +12,9 @@ Packaging and Tooling (0.7.0): implemented and released on GitHub as `0.7.0` on
 2026-12-10 (not published to PyPI). Testing and CI (0.8.0): implemented and passing
 on GitHub. Publishing (0.8.0): implemented; 0.8.0 was published to PyPI on
 2026-12-11. Repository and release tooling (1.0.0): issues #4,
-#5, and #6 implemented. Version set to 1.0.0 (2026-12-11), to be published by tagging
-`1.0.0`. Of the criteria marked "(1.0.0)", the autoupdate run and the community profile
-are met (2026-12-11; the profile shows 85% only because GitHub does not count YAML
-issue forms as issue templates), and the attestations are checked when 1.0.0 is
-published. See
+#5, and #6 implemented. 1.0.0 was published to GitHub and PyPI on 2026-12-11 with
+attestations. All criteria marked "(1.0.0)" are met (the community profile shows 85%
+only because GitHub does not count YAML issue forms as issue templates). See
 `docs/vision.md`, Release Path.
 
 State before 0.7.0: Poetry (`poetry-core`) build with `[tool.poetry]` metadata,
@@ -153,7 +151,9 @@ Repository and release tooling (1.0.0; issues #4–#6):
   version check. The upload job published 0.8.0 to PyPI on 2026-12-11, after the
   maintainer approved the `pypi` environment.
 - (1.0.0) The first release after the switch shows attestations for its wheel and
-  sdist on PyPI (the PyPI JSON API reports provenance for both files).
+  sdist on PyPI (the PyPI JSON API reports provenance for both files). Met by 1.0.0
+  on 2026-12-11: PyPI's integrity API returns one attestation for each file, from
+  `publish.yml` in the `pypi` environment.
 - (1.0.0) A manual run of the pre-commit autoupdate workflow either reports no
   changes or opens a pull request whose CI runs without a manual trigger.
 - (1.0.0) GitHub's community profile for the repository lists the license,
