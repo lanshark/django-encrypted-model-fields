@@ -1,6 +1,13 @@
 # django-encrypted-model-field Changelog
 
-- Unreleased
+- 1.0.0 - Stable public API, new field types, key rotation command
+  - Upgrading from 0.8.0: no code changes, data migration, or new
+    migrations are needed, and the stored format is unchanged. Two things
+    that used to pass now raise errors (see Fixes): saving expressions
+    such as `Lower()` to an encrypted field raises `FieldError`, and an
+    invalid `EncryptedBooleanField` value raises `ValidationError` on
+    save. From this release the public API follows semantic versioning;
+    see "Public API and Stability" in the README.
   - Fixes:
     - Saving an expression to an encrypted field stored the encrypted
       text of the expression instead of the value: `bulk_update()`

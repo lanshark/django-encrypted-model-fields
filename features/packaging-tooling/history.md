@@ -820,6 +820,49 @@ Verification:
   the next release (the "(1.0.0)" acceptance criterion stays open until then).
 - `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
 
+### 2026-12-11 - Prepare release 1.0.0
+
+Prompt:
+
+> Prepare 1.0.0.
+
+Intent:
+
+- Set the version to 1.0.0, turn the CHANGELOG "Unreleased" entry into the 1.0.0
+  entry, update the status in the vision and feature documents, and check the built
+  package, as for 0.8.0. Tagging, the GitHub release, and the PyPI approval come
+  after the release pull request merges, when the maintainer asks.
+
+Affected documents:
+
+- `CHANGELOG.md`, `docs/vision.md`, `docs/architecture.md`,
+  `features/packaging-tooling/feature.md`, `features/encrypted-fields/feature.md`
+
+Implementation summary:
+
+- `uv version 1.0.0`: `pyproject.toml` and `uv.lock` set to 1.0.0.
+- `CHANGELOG.md`: "Unreleased" became "1.0.0 - Stable public API, new field types, key
+  rotation command", with an "Upgrading from 0.8.0" note (no code changes, data
+  migration, or migrations needed; stored format unchanged; the two new errors from
+  the fixes; semantic versioning from this release).
+- Status lines in `docs/vision.md` and both features' `feature.md`. The packaging
+  status records which "(1.0.0)" criteria are met: the autoupdate run and the
+  community profile (85% only because GitHub does not count YAML issue forms;
+  license, contributing guide, code of conduct, and PR template are listed); the
+  attestations are checked when 1.0.0 is published.
+
+Verification:
+
+- `encrypted_model_fields.__version__` is 1.0.0 after `uv version`.
+- `uv build`: `django_encrypted_model_fields-1.0.0` wheel and sdist. The wheel has both
+  management commands and the license; the sdist has `CHANGELOG.md` and `README.md`.
+  `twine check --strict` passes for both (the check the PyPA action runs).
+- The publish workflow's wheel test, run locally the same way (testapp copied to a
+  scratch folder, wheel installed in an isolated environment): imported from
+  site-packages as 1.0.0, 111 passed.
+- `uv run pytest`: 111 passed.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.
