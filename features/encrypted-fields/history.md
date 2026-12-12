@@ -1148,6 +1148,53 @@ Verification:
   containers stopped afterwards).
 - `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
 
+### 2026-12-12 - Exact-match search: step 4 (rebuild_search_indexes)
+
+Prompt:
+
+> Commit, start step 4
+
+Intent:
+
+- Add `manage.py rebuild_search_indexes` (ADR 0007): fill in or recompute digests from
+  the stored tokens with conditional updates, like `rotate_encryption_keys`.
+
+Implementation summary:
+
+- `encrypted_model_fields/management/commands/rebuild_search_indexes.py` (new):
+  - Labels `app_label[.ModelName[.field]]`, where the field is an index or its
+    source; an unknown label, or a field that is neither, is a `CommandError`. Each
+    model's own (local concrete) indexes are processed; proxy, unmanaged, and
+    unrouted models are skipped, as are models with an encrypted primary key.
+  - In keyset batches by primary key, it reads each source's stored token
+    (`ExpressionWrapper(F(source), output_field=TextField())`) and the stored digest
+    (`values_list`, which does not use the computed value). It decrypts the token
+    (plaintext allowed by the same rule as loading), converts it with the source's
+    `_from_db_plaintext()` and `_search_text()`, and computes the digest with the
+    first search key and the index's current context.
+  - A different digest is written with `UPDATE ... SET index = new WHERE pk = %s AND
+    index = old [AND source = token]` (`IS NULL` for NULLs; the token condition when
+    the source is in the same table, which catches `QuerySet.update()` of the
+    source). A row that changed is counted as changed during the run.
+  - Undecryptable sources are listed by primary key on stderr (at most 20 per index),
+    left unchanged, and make the command exit with an error. Options: `--batch-size`,
+    `--database`, `--dry-run`. Missing keys are a `CommandError`. Output per index and
+    in total: updated (or would be updated), already current, changed during the run,
+    undecryptable.
+- `testapp/test_rebuild_command.py` (new, 16 tests): rows saved normally are current
+  for every source type (so the command's digests match the field's), missing and
+  wrong digests are recomputed, a second run updates nothing, a new search key, a
+  changed context, an index left stale by `update()` (found by `--dry-run`, then
+  repaired), a NULL source clearing a digest, batches, a row changed during the run,
+  undecryptable sources, plaintext sources, other models untouched, labels, options,
+  a missing key, and `--verbosity 0`.
+
+Verification:
+
+- `uv run pytest`: 199 passed on SQLite, PostgreSQL 18, and MySQL 8.4 (podman;
+  containers stopped afterwards).
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.
