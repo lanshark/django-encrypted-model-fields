@@ -99,6 +99,7 @@ Fernet decrypt → wrapped field's `to_python` → Python value.
 │   ├── test_key_settings.py # FIELD_ENCRYPTION_KEY parsing tests
 │   ├── test_*.py            # per-topic tests (queries, datetimes, expressions, ...)
 │   ├── test_rotate_command.py # rotate_encryption_keys tests
+│   ├── test_public_api.py   # the public names in fields.__all__
 │   └── tests.py             # round-trip, raw storage, rotation, validation tests
 ├── manage.py                # runs with DJANGO_SETTINGS_MODULE=testapp.settings
 ├── pyproject.toml           # [project] metadata, uv_build backend, dependency groups
@@ -146,6 +147,10 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
   encrypted field with the newest key via `MultiFernet.rotate()`, in batches, on the
   stored tokens, with conditional updates so concurrent writes are not lost. See
   `features/encrypted-fields/adr/0006-rotate-stored-tokens.md`.
+- **Public API and versioning** (done for 1.0.0, 2026-12-11). The stable public API, compatibility
+  helpers, non-public internals, and the semantic versioning and Python/Django support
+  policy are defined in `docs/adr/0005-public-api-and-versioning.md` and documented in
+  the README; `fields.__all__` lists the public names.
 - **Expressions on encrypted fields** (done for 1.0.0, 2026-12-11). Saving expressions to encrypted fields
   allows only those that yield encrypted values (`Value`, `F()` to an encrypted field,
   and what `bulk_update()` builds); others raise `FieldError`. See

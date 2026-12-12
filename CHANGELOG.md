@@ -19,6 +19,9 @@
       saving, so an invalid value raises `ValidationError` on save instead
       of being stored and failing when loaded.
   - New:
+    - The public API and the versioning policy are documented in the
+      README ("Public API and Stability"), and
+      `encrypted_model_fields.fields.__all__` lists the public names.
     - `manage.py rotate_encryption_keys` re-encrypts every stored
       encrypted value with the first key in `FIELD_ENCRYPTION_KEY`, so an
       old key can be removed. It works on the stored values, in batches,
