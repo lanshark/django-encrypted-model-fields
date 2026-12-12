@@ -93,6 +93,9 @@ Future roadmap:
   lookups still raise. Designed in
   `features/encrypted-fields/adr/0007-exact-match-search-index.md`; implemented
   2026-12-12, not yet released.
+- **1.1.0:** `EncryptedBinaryField` (ADR 0008 in `features/encrypted-fields/adr/`)
+  and opt-in masking of chosen fields in the Django admin
+  (`features/admin-masking/`), both decided 2026-12-12.
 
 ## Success Criteria
 
