@@ -924,6 +924,33 @@ Verification:
 
 - Documentation only; `uv run pre-commit run --all-files` passes.
 
+### 2026-12-11 - Public API documentation: step 1
+
+Prompt:
+
+> (Continuing the approved plan, "run all steps".)
+
+Implementation summary:
+
+- `encrypted_model_fields/fields.py`: `__all__` with the 18 field classes,
+  `DecryptionError`, `encrypt_str`, `decrypt_str`, and the compatibility names
+  `get_crypter` and `parse_key`. `CRYPTER` is left out: it is provided by the module
+  `__getattr__`, so `import *` would build the crypter and read
+  `FIELD_ENCRYPTION_KEY` (feature.md requirement adjusted to say so).
+- `testapp/test_public_api.py` (new, 6 tests): `__all__` equals the documented public
+  and compatibility names; each exists; every encrypted field class defined in
+  `fields.py` is public; no internal names are listed; `__version__` is a string;
+  `import *` works in a subprocess with no key configured.
+- README "Public API and Stability" section (before "Updating from 0.6.5 or
+  Earlier"); CHANGELOG "New"; `feature.md` requirements no longer "(Planned)";
+  `docs/architecture.md` (done, layout).
+
+Verification:
+
+- `uv run pytest`: 111 passed (SQLite). The change adds no database code; CI runs
+  PostgreSQL and MySQL.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

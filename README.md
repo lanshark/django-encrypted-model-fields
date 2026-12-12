@@ -186,6 +186,53 @@ remove the setting. Values that *are* encrypted
 but can't be decrypted still raise `DecryptionError`, so a wrong key
 can't cause data to be encrypted twice.
 
+## Public API and Stability
+
+From 1.0.0, the package follows [semantic versioning](https://semver.org/).
+These are the public API, and change incompatibly only in a new major
+version:
+
+- the field classes in `encrypted_model_fields.fields`, at that import
+  path (your migrations refer to it), with their documented arguments
+  and behavior;
+- `encrypted_model_fields.fields.DecryptionError`, and `encrypt_str()`
+  and `decrypt_str()` for encrypting and decrypting a string with the
+  configured keys;
+- `encrypted_model_fields.__version__`;
+- the settings `FIELD_ENCRYPTION_KEY` and
+  `FIELD_ENCRYPTION_ALLOW_PLAINTEXT`;
+- the system check IDs `encrypted_model_fields.W001`, `W002`, and `W003`;
+- the `generate_encryption_key` and `rotate_encryption_keys` commands:
+  their arguments, options, and exit status, but not the wording of
+  their output;
+- the rules for querying encrypted fields and saving expressions to them
+  (see above);
+- the stored format: values written by any 1.x release can be read by
+  every later 1.x release.
+
+`get_crypter()`, `parse_key()`, and `CRYPTER` in
+`encrypted_model_fields.fields` keep working throughout 1.x, but are
+kept only for compatibility; use `encrypt_str()` and `decrypt_str()` in
+new code.
+
+Everything else is internal and may change in any release, including
+`EncryptedMixin`, `EncryptedNumberMixin`, and names that start with an
+underscore. Checking `isinstance(field, EncryptedMixin)` works, but
+building your own encrypted field on it isn't supported.
+
+What each kind of release can change:
+
+- **Patch releases** (1.0.x) fix bugs.
+- **Minor releases** (1.x.0) add features. They may drop support for a
+  Python or Django version, but only after it reaches its end of life
+  upstream, and the CHANGELOG lists it.
+- **Major releases** (2.0.0) may change or remove public API. A name is
+  removed only after at least one minor release has warned about it with
+  a `DeprecationWarning`.
+
+A bug fix may change behavior that didn't match this documentation; the
+CHANGELOG notes it.
+
 ## Updating from 0.6.5 or Earlier
 
 Version 0.7.0 made silent failures into errors, so code that worked with

@@ -16,6 +16,35 @@ from django.dispatch import receiver
 from django.utils import timezone
 from django.utils.functional import cached_property
 
+# The public API (docs/adr/0005-public-api-and-versioning.md). get_crypter and
+# parse_key are kept for compatibility. CRYPTER is too, but it is left out so that
+# "import *" does not read FIELD_ENCRYPTION_KEY.
+__all__ = [
+    "DecryptionError",
+    "EncryptedBigIntegerField",
+    "EncryptedBooleanField",
+    "EncryptedCharField",
+    "EncryptedDateField",
+    "EncryptedDateTimeField",
+    "EncryptedDecimalField",
+    "EncryptedEmailField",
+    "EncryptedFloatField",
+    "EncryptedIntegerField",
+    "EncryptedJSONField",
+    "EncryptedPositiveBigIntegerField",
+    "EncryptedPositiveIntegerField",
+    "EncryptedPositiveSmallIntegerField",
+    "EncryptedSmallIntegerField",
+    "EncryptedTextField",
+    "EncryptedTimeField",
+    "EncryptedURLField",
+    "EncryptedUUIDField",
+    "decrypt_str",
+    "encrypt_str",
+    "get_crypter",
+    "parse_key",
+]
+
 
 def parse_key(key):
     """
