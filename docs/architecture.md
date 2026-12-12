@@ -91,6 +91,7 @@ Fernet decrypt → wrapped field's `to_python` → Python value.
 ├── encrypted_model_fields/  # the distributed package
 │   ├── __init__.py          # __version__, read from installed package metadata
 │   ├── fields.py            # key handling, EncryptedMixin, all field classes, search index
+│   ├── admin.py             # opt-in admin masking: mask(), MaskedFieldsAdminMixin
 │   └── management/commands/ # generate_encryption_key.py, rotate_encryption_keys.py,
 │                            # rebuild_search_indexes.py
 ├── testapp/                 # Django app used only by the test suite
@@ -146,6 +147,11 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
   `connection.timezone` (UTC unless the database sets `TIME_ZONE`), which also corrects
   rows already written on SQLite and MySQL. New saves store an ISO 8601 string that
   includes the offset.
+- **Admin masking** (done for 1.1.0, unreleased, 2026-12-12).
+  `encrypted_model_fields.admin.MaskedFieldsAdminMixin` masks chosen fields in a
+  `ModelAdmin`'s change list and shows them read-only and masked in its change form;
+  opt-in for each admin, never site-wide. The package does not import the module.
+  See `features/admin-masking/`.
 - **Binary field** (done for 1.1.0, unreleased, 2026-12-12). `EncryptedBinaryField`
   encrypts the bytes themselves into a Fernet token in the text column and loads
   `bytes`; plaintext pass-through does not apply to it. See
