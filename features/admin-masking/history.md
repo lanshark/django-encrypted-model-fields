@@ -71,6 +71,16 @@ Verification (step 2):
   PostgreSQL 14 and MySQL 8.0 were rerun. Podman containers stopped afterwards.
 - `uv run pre-commit run --all-files`: all hooks pass.
 
+Step 3:
+
+- README: "Masking Values in the Admin" (example, change list and form behavior,
+  `can_view_unmasked()`, `E004`, `mask()`, what is not masked), and the public API
+  list (the admin names and `E004`). CHANGELOG entry under "Unreleased (1.1.0)",
+  whose heading and upgrade note now cover all three features.
+  `docs/architecture.md`: the module and a decision entry.
+- Documentation only; `uv run pytest` (235 passed, 1 skipped) and
+  `uv run pre-commit run --all-files` pass.
+
 ## Consolidated Implementation Notes
 
 - See the entries above.

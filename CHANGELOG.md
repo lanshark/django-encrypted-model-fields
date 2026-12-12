@@ -1,8 +1,9 @@
 # django-encrypted-model-field Changelog
 
-- Unreleased (1.1.0) - Exact-match search
-  - Upgrading from 1.0.0: nothing changes unless you add a search index;
-    no new migrations are needed, and the stored format is unchanged.
+- Unreleased (1.1.0) - Exact-match search, binary field, admin masking
+  - Upgrading from 1.0.0: nothing changes unless you use the new
+    features; no new migrations are needed, and the stored format is
+    unchanged.
   - New:
     - `EncryptedSearchIndex(source="field")` makes `exact` and `in`
       lookups work on an encrypted field: `filter(email="x")`,
@@ -26,6 +27,13 @@
       `DecryptionError`, even with `FIELD_ENCRYPTION_ALLOW_PLAINTEXT`;
       convert an existing `BinaryField` with a data migration (see the
       README).
+    - `encrypted_model_fields.admin.MaskedFieldsAdminMixin` masks chosen
+      fields in the admin (`masked_fields = {"ssn": 4}` shows
+      `****6789`): in the change list, and read-only in the change form.
+      `can_view_unmasked()` shows full values to chosen users, `mask()`
+      masks a value for your own display code, and system check error
+      `encrypted_model_fields.E004` reports invalid settings. See
+      "Masking Values in the Admin" in the README.
     - System check errors `encrypted_model_fields.E001` (the index's
       source isn't an encrypted field), `E002` (unsupported source type),
       and `E003` (missing or invalid search key). The `W001` warning for

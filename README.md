@@ -292,6 +292,50 @@ whose values are already encrypted, or can be encrypted in Python:
 Other expressions, such as `F()` to an unencrypted field, `Lower()`,
 `Concat()`, or a subquery, raise `FieldError`.
 
+## Masking Values in the Admin
+
+From 1.1.0, the admin can show chosen fields masked, such as `****6789`
+for a social security number, so staff can recognize a record without
+seeing the full value. Add `MaskedFieldsAdminMixin` before `ModelAdmin`,
+and list the fields with how many trailing characters stay visible:
+
+```python
+from django.contrib import admin
+from encrypted_model_fields.admin import MaskedFieldsAdminMixin
+
+
+@admin.register(Customer)
+class CustomerAdmin(MaskedFieldsAdminMixin, admin.ModelAdmin):
+    list_display = ["name", "ssn", "card_number"]
+    masked_fields = {"ssn": 4, "card_number": 4}
+
+    # Optional: who may see and edit the full values.
+    def can_view_unmasked(self, request, field_name):
+        return request.user.has_perm("customers.view_full_ssn")
+```
+
+- In the change list, a masked field shows `****` followed by its last
+  characters. The mask is always four characters, so it doesn't reveal
+  the value's length; a value no longer than the visible count, or a
+  count of 0, shows `****` alone.
+- In the change form, a masked field is read-only and masked, so the
+  full value is never sent to the page. The add form isn't masked, so
+  staff can enter the value.
+- Users for whom `can_view_unmasked()` returns True (nobody, unless you
+  override it) see and edit the field as usual.
+- It works with any field, encrypted or not. A masked field can't be in
+  `list_editable` or `list_filter`, which would show its values; system
+  check error `encrypted_model_fields.E004` reports these and invalid
+  `masked_fields` entries.
+- `mask(value, visible=4)` from the same module masks a value for your
+  own `list_display` methods or templates.
+
+Masking only changes what the admin displays. Admin search can still
+find a record by the full value, and other places your project shows
+the value (exports, APIs, your own display methods unless they call
+`mask()`) aren't masked. The package doesn't import
+`encrypted_model_fields.admin` unless you do.
+
 ## Decryption Errors
 
 When a stored value can't be decrypted with any key in
@@ -329,11 +373,14 @@ version:
 - `encrypted_model_fields.fields.DecryptionError`, and `encrypt_str()`
   and `decrypt_str()` for encrypting and decrypting a string with the
   configured keys;
+- `encrypted_model_fields.admin.MaskedFieldsAdminMixin` (its
+  `masked_fields` and `can_view_unmasked()`) and `mask()`, with the
+  mask format (from 1.1.0);
 - `encrypted_model_fields.__version__`;
 - the settings `FIELD_ENCRYPTION_KEY`, `FIELD_ENCRYPTION_ALLOW_PLAINTEXT`,
   and `FIELD_ENCRYPTION_SEARCH_KEY` (from 1.1.0);
 - the system check IDs `encrypted_model_fields.W001`, `W002`, and `W003`,
-  and `E001`, `E002`, and `E003` (from 1.1.0);
+  and `E001`, `E002`, `E003`, and `E004` (from 1.1.0);
 - the `generate_encryption_key`, `rotate_encryption_keys`, and
   `rebuild_search_indexes` (from 1.1.0) commands: their arguments,
   options, and exit status, but not the wording of their output;
