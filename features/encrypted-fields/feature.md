@@ -185,7 +185,9 @@ Exact-match search (Planned, 1.1.0; see `adr/0007-exact-match-search-index.md`):
   subkey `HMAC-SHA256(key, "encrypted_model_fields.search:" + context)`, where
   `context` defaults to `"<app_label>.<model_name>.<source>"`. New digests use the
   first key; lookups match any key. An index with no search key configured is a
-  system check error. `generate_encryption_key` can print a search key.
+  system check error. `generate_encryption_key --search` prints a search key. (Key
+  parsing, subkeys, digests, and `--search` are implemented, step 1 of 1.1.0; the
+  index field and checks are not yet.)
 - (Planned) On a source field with an index, `exact` and `in` compare digests on the
   index column; `filter(field=None)` is `IS NULL` on the source column. Other lookups
   and transforms, including `iexact`, still raise `FieldError`. Admin search uses

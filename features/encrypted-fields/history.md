@@ -1016,6 +1016,41 @@ Verification:
 
 - Documentation only; `uv run pre-commit run --all-files` passes.
 
+### 2026-12-11 - Exact-match search: step 1 (search key and digests)
+
+Prompt:
+
+> Commit, start step 1
+
+Intent:
+
+- Add the internal search key handling and digest functions from ADR 0007, and a
+  `generate_encryption_key --search` option. No user-visible field yet.
+
+Implementation summary:
+
+- `encrypted_model_fields/fields.py` (internal names): `_get_search_keys()` reads
+  `FIELD_ENCRYPTION_SEARCH_KEY` (a string or bytes, or a list or tuple of them), each
+  strict base64 with `-_` that decodes to at least 32 bytes; a missing, empty,
+  malformed, or short setting raises `ImproperlyConfigured` naming the key's position,
+  never the key. `_search_subkeys(context)` derives
+  `HMAC-SHA256(key, "encrypted_model_fields.search:" + context)` per key, cached per
+  context. `_search_digest()` (first key) and `_search_digests()` (every key, first
+  first) return hex HMAC-SHA256 digests. A `setting_changed` receiver,
+  `_reset_search_keys`, clears both caches.
+- `generate_encryption_key --search` prints 32 random bytes as urlsafe base64; the
+  default output (a Fernet key) is unchanged.
+- `testapp/test_search_keys.py` (new, 20 tests): key parsing and errors, cache reset,
+  independence from `FIELD_ENCRYPTION_KEY`, a known-answer test computed with `hmac`
+  in the test, context/text/Unicode cases, `_search_digests` order, and the command.
+- `feature.md`: the key requirement notes that parsing and digests are in place
+  (still "(Planned)" until the index field lands).
+
+Verification:
+
+- `uv run pytest`: 131 passed (SQLite). The step adds no database code.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

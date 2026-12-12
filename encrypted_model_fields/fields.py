@@ -1,4 +1,6 @@
 import base64
+import hashlib
+import hmac
 import itertools
 import json
 
@@ -113,6 +115,76 @@ def encrypt_str(s):
 def decrypt_str(t):
     # be sure to decode the bytes to a string
     return _get_cached_crypter().decrypt(t.encode("utf-8")).decode("utf-8")
+
+
+# Search keys and digests for exact-match search indexes. See
+# features/encrypted-fields/adr/0007-exact-match-search-index.md.
+_SEARCH_KEY_SETTING = "FIELD_ENCRYPTION_SEARCH_KEY"
+_SEARCH_KEY_MIN_BYTES = 32
+_SEARCH_CONTEXT_PREFIX = b"encrypted_model_fields.search:"
+
+_search_keys: list[bytes] | None = None
+_search_subkeys_by_context: dict[str, list[bytes]] = {}
+
+
+def _parse_search_key(key: str | bytes, position: int) -> bytes:
+    """Decode one configured search key; the key itself never appears in errors."""
+    try:
+        if isinstance(key, str):
+            key = key.encode("ascii")
+        raw = base64.b64decode(key, altchars=b"-_", validate=True)
+    except (TypeError, ValueError) as e:
+        raise ImproperlyConfigured(f"{_SEARCH_KEY_SETTING} key {position + 1} is not valid urlsafe base64.") from e
+    if len(raw) < _SEARCH_KEY_MIN_BYTES:
+        raise ImproperlyConfigured(
+            f"{_SEARCH_KEY_SETTING} key {position + 1} is too short: it must decode to at least "
+            f"{_SEARCH_KEY_MIN_BYTES} bytes. Generate one with 'manage.py generate_encryption_key --search'."
+        )
+    return raw
+
+
+def _get_search_keys() -> list[bytes]:
+    """Return the configured search keys, first key first, reading the setting on first use."""
+    global _search_keys
+    if _search_keys is None:
+        configured = getattr(settings, _SEARCH_KEY_SETTING, None)
+        if not configured:
+            raise ImproperlyConfigured(
+                f"{_SEARCH_KEY_SETTING} must be defined in settings to use encrypted search indexes."
+            )
+        values = list(configured) if isinstance(configured, (list, tuple)) else [configured]
+        _search_keys = [_parse_search_key(value, position) for position, value in enumerate(values)]
+    return _search_keys
+
+
+def _search_subkeys(context: str) -> list[bytes]:
+    """Return one subkey per search key for an index context, first key first."""
+    subkeys = _search_subkeys_by_context.get(context)
+    if subkeys is None:
+        info = _SEARCH_CONTEXT_PREFIX + context.encode("utf-8")
+        subkeys = [hmac.new(key, info, hashlib.sha256).digest() for key in _get_search_keys()]
+        _search_subkeys_by_context[context] = subkeys
+    return subkeys
+
+
+def _search_digest(text: str, context: str) -> str:
+    """Return the hex HMAC-SHA256 digest of text with the first search key, for saving."""
+    return hmac.new(_search_subkeys(context)[0], text.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def _search_digests(text: str, context: str) -> list[str]:
+    """Return the digest of text with every search key, first key first, for lookups."""
+    data = text.encode("utf-8")
+    return [hmac.new(subkey, data, hashlib.sha256).hexdigest() for subkey in _search_subkeys(context)]
+
+
+@receiver(setting_changed)
+def _reset_search_keys(*, setting: str, **kwargs) -> None:
+    """Drop the cached search keys and subkeys when FIELD_ENCRYPTION_SEARCH_KEY changes."""
+    global _search_keys
+    if setting == _SEARCH_KEY_SETTING:
+        _search_keys = None
+        _search_subkeys_by_context.clear()
 
 
 class DecryptionError(Exception):
