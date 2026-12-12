@@ -637,6 +637,227 @@ Verification:
   `forms.URLField` notice noted in step 1.
 - `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
 
+### 2026-12-11 - Key rotation command: plan and step 0
+
+Prompt:
+
+> Plan rotation command. (Plan approved, "run all steps": step 0 documents, step 1
+> fixes saving expressions to encrypted fields, step 2 adds
+> `rotate_encryption_keys`, step 3 encrypts plaintext values when
+> `FIELD_ENCRYPTION_ALLOW_PLAINTEXT` is set. Commit each step; do not push.)
+
+Intent:
+
+- Add a `rotate_encryption_keys` management command that re-encrypts stored values
+  with the first key, for 1.0.0 (`docs/vision.md`).
+- Prototype (scratch script, SQLite): the ORM can read raw stored tokens with
+  `ExpressionWrapper(F(name), output_field=TextField())`, and a conditional update
+  (`WHERE pk = %s AND column = <token read>`) updates no rows when the value changed.
+- The prototype also showed a bug in 0.8.0: `EncryptedMixin.get_db_prep_save`
+  converts expressions with `str()` and encrypts the text, so
+  `update(field=Value("x"))` stores `"Value('x')"`, `update(a=F("b"))` stores
+  `"Col(...)"`, and `bulk_update()` stores `"CASE WHEN ... END"`, all silently.
+  Django's own `Field.get_db_prep_save` returns expressions unchanged.
+
+Affected documents:
+
+- `features/encrypted-fields/feature.md`
+- `features/encrypted-fields/adr/0005-expressions-on-encrypted-fields.md` (new)
+- `features/encrypted-fields/adr/0006-rotate-stored-tokens.md` (new)
+- `docs/architecture.md`
+
+Implementation summary:
+
+- Step 0 (documentation only): `feature.md` "(Planned)" requirements for saving
+  expressions and for the rotation command, and three "(1.0.0)" acceptance criteria;
+  feature ADR 0005 (allowed expressions) and ADR 0006 (rotate stored tokens in place);
+  `docs/architecture.md` Decided Changes.
+- The expression rule was refined from the approved plan ("`Value` encrypted, other
+  expressions raise") after a second prototype showed `bulk_update()` and `F()` copies
+  are also corrupted today: expressions whose values are already encrypted
+  (`bulk_update()`'s `Case`, `F()` to an encrypted field) are allowed, so
+  `bulk_update()` works.
+
+Verification:
+
+- Second prototype (SQLite, Django 6.1): `bulk_update()` stored
+  `"CASE WHEN <WhereNode ...> THEN Value('changed'), ELSE Value(None)"`, and
+  `update(enc_text_field=F("enc_char_field"))` stored
+  `"Col(testapp_testmodel, testapp.TestModel.enc_char_field)"`. Django's
+  `SQLUpdateCompiler` calls `field.get_db_prep_save` with resolved expressions;
+  `SQLInsertCompiler` does not.
+- Documentation only; `uv run pre-commit run --all-files` passes.
+
+### 2026-12-11 - Key rotation command: step 1 (expressions)
+
+Prompt:
+
+> (Continuing the approved plan, "run all steps".)
+
+Intent:
+
+- Implement ADR 0005: check expressions saved to encrypted fields in `pre_save` and
+  `get_db_prep_save`; unwrap top-level `Value`, pass through expressions whose values
+  are already encrypted, raise `FieldError` for the rest.
+
+Implementation summary:
+
+- `encrypted_model_fields/fields.py`: `EncryptedMixin.pre_save` and
+  `get_db_prep_save` call `_check_save_expression`, which unwraps a top-level `Value`
+  without an encrypted `output_field`, keeps expressions for which
+  `_yields_encrypted` is true (`Value` with an encrypted output field or `None`,
+  `Col` or `F` of an encrypted field, `Case`/`When` of those, `Cast` of those), and
+  raises `FieldError` otherwise. `get_db_prep_save` returns kept expressions
+  unchanged, as Django's `Field.get_db_prep_save` does. New helper `_output_field()`.
+- `EncryptedDateTimeField` and `EncryptedBooleanField` no longer override
+  `get_db_prep_save`; they override `_to_db_plaintext` (`isoformat()`, and `"1"`/`"0"`),
+  so they get the expression check. `EncryptedBooleanField` values now pass through
+  `BooleanField.get_prep_value` first: `True`/`False`/`None` store as before, and an
+  invalid value raises `ValidationError` on save instead of being stored.
+- `testapp/test_expressions.py` (new, 10 tests): `Value` in `update()`, `create()`,
+  and `save()`; `Value(None)`; `Value` with an encrypted output field; `F()` copy
+  between encrypted fields; `bulk_update()` of char, integer (with `None`), boolean,
+  datetime, Decimal, and JSON fields; `F("id")`, `Lower()`, and `Concat()` rejected in
+  `update()`, `create()`, and `save()` with the row unchanged. Rejected calls run in a
+  savepoint, because Django raises inside `atomic(savepoint=False)`.
+- `feature.md` requirement no longer "(Planned)"; README "Saving expressions";
+  CHANGELOG "Fixes".
+
+Verification:
+
+- `uv run pytest`: 86 passed on SQLite (PostgreSQL and MySQL run after step 3).
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
+### 2026-12-11 - Key rotation command: step 2 (command)
+
+Prompt:
+
+> (Continuing the approved plan, "run all steps".)
+
+Intent:
+
+- Implement `manage.py rotate_encryption_keys` per `feature.md` and ADR 0006, without
+  the plaintext handling (step 3).
+
+Implementation summary:
+
+- `encrypted_model_fields/management/commands/rotate_encryption_keys.py` (new):
+  selects concrete, managed models allowed on `--database` (all, or the
+  `app_label[.ModelName]` arguments), skipping models without own encrypted fields
+  and, with a message, models whose primary key is encrypted. For each model it reads
+  `pk` and the raw tokens of its `local_concrete_fields` that are encrypted
+  (`ExpressionWrapper(F(name), output_field=TextField())`) in keyset batches
+  (`pk__gt`, `--batch-size`), and for each non-NULL token: skips it if the first key
+  decrypts it, else `MultiFernet.rotate()`s it and writes it with
+  `UPDATE ... WHERE pk = %s AND column = <old token>` inside one transaction per
+  batch; rowcount 0 counts as changed during the run. Undecryptable tokens are
+  counted and their primary keys listed on stderr (20 per field); the command then
+  raises `CommandError`. `--dry-run` counts without writing. Missing or invalid keys
+  raise `CommandError`.
+- `testapp/models.py`: `InheritedModel(TestModel)` with `enc_extra_field`; migration
+  `0005_inherited_model`. `testapp/test_queries.py`: the no-warnings check iterates
+  `_meta.fields`, since `get_fields()` now includes the reverse one-to-one relation.
+- `testapp/test_rotate_command.py` (new, 14 tests): rotation from `[A]` via `[B, A]` to
+  `[B]` for char, text, integer, boolean, datetime, and JSON values; a second run
+  rotates nothing; NULLs skipped; `auto_now` value kept; dry run writes nothing;
+  batch size 2 over 5 rows; a row changed between read and write keeps the new
+  value; undecryptable values kept, listed by primary key without the plaintext,
+  and a `CommandError`; inherited fields rotated once, on the parent; unknown labels,
+  invalid options, a missing key; a single key rotates nothing.
+- Found while testing: positional arguments reach `handle()` as the `labels` option,
+  not `*args`, so the first version ignored them.
+- README "Rotating keys" (steps and options), CHANGELOG "New", `feature.md`
+  requirements (only plaintext handling still "(Planned)"), SKILL.md guidance,
+  `docs/architecture.md` (layout and done).
+
+Verification:
+
+- `uv run pytest`: 100 passed on SQLite; the command module has 94% branch coverage
+  (uncovered: the bytes-token decode, the unmanaged/proxy skip, the encrypted-pk skip,
+  and the "and N more" suffix). PostgreSQL and MySQL run after step 3.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
+### 2026-12-11 - Key rotation command: step 3 (plaintext)
+
+Prompt:
+
+> (Continuing the approved plan, "run all steps".)
+
+Intent:
+
+- With `FIELD_ENCRYPTION_ALLOW_PLAINTEXT = True`, `rotate_encryption_keys` encrypts
+  stored values that are not Fernet tokens, using the same rule as loading.
+
+Implementation summary:
+
+- `rotate_encryption_keys`: when no key decrypts a value and
+  `FIELD_ENCRYPTION_ALLOW_PLAINTEXT` is true and the value is not shaped like a
+  Fernet token (`_looks_like_fernet_token`, the rule `from_db_value` uses), it is
+  encrypted with the first key and written with the same conditional update. The
+  summary adds "N plaintext encrypted" ("would be encrypted" in a dry run) only when
+  the setting is on.
+- `testapp/test_rotate_command.py`: 4 tests (plaintext encrypted and then loads with
+  `[B]` without the setting; dry run; reported as undecryptable and unchanged without
+  the setting; an undecryptable token is not treated as plaintext).
+- README "Migrating existing plaintext columns" points to the command; CHANGELOG;
+  `feature.md` (no "(Planned)" requirements left).
+
+Verification:
+
+- `uv run pytest`: 104 passed on SQLite.
+- PostgreSQL and MySQL: see the next entry's verification.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
+### 2026-12-11 - Key rotation command: database verification
+
+Prompt:
+
+> (Continuing the approved plan, "run all steps".)
+
+Implementation summary:
+
+- None; verification of steps 1–3 on the other databases.
+
+Verification:
+
+- PostgreSQL 14 (Python 3.10, Django 5.2) and 18 (Python 3.15, Django 6.1): 104 passed
+  each.
+- MySQL 8.0 (Python 3.10, Django 5.2) and 8.4 (Python 3.14, Django 6.1), in podman
+  containers: 104 passed each.
+- The only warning is Django 5.2's `forms.URLField` notice (see the new field types,
+  step 1).
+
+### 2026-12-11 - Key rotation command: CI fix for Django 5.2.0
+
+Prompt:
+
+> Check CI on PR 12.
+
+Intent:
+
+- Fix the one failing CI job, "SQLite / lowest supported versions"
+  (`uv run --isolated --resolution lowest-direct`: Python 3.10, Django 5.2.0,
+  cryptography 42.0.0), where `test_bulk_update` raised `DecryptionError`.
+
+Implementation summary:
+
+- Cause: Django 5.2.0 compiles the `Value(..., output_field=field)` inside
+  `bulk_update()`'s `CASE` with `field.get_db_prep_value` instead of
+  `get_db_prep_save` (later 5.2 patch releases use the save path), so
+  `bulk_update()` wrote plaintext (`CASE WHEN ... THEN 'first'`, stored as `first`).
+- `EncryptedMixin.get_db_prep_value` now returns `get_db_prep_save(value)`, so the
+  stored form is the encrypted token on both paths.
+- `testapp/test_expressions.py`: `TestDbPrepValue` checks `get_db_prep_value`
+  encrypts and keeps `None`. `feature.md` requirement added.
+
+Verification:
+
+- Reproduced locally with CI's command (`--resolution lowest-direct`, Python 3.10):
+  failed before, 104 passed after.
+- `uv run pytest`: 105 passed (SQLite, Python 3.15, Django 6.1).
+- PostgreSQL and MySQL: to be run by CI on the PR.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

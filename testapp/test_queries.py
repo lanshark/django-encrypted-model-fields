@@ -84,6 +84,6 @@ class TestSystemChecks(SimpleTestCase):
         self.assertNotIn("encrypted_model_fields.W001", ids)
 
     def test_test_model_has_no_warnings(self):
-        for field in models.TestModel._meta.get_fields():
+        for field in models.TestModel._meta.fields:
             ids = [message.id for message in field.check()]
             self.assertFalse([i for i in ids if i.startswith("encrypted_model_fields.")], field.name)

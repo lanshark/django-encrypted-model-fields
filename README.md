@@ -98,9 +98,35 @@ new values, and every key can decrypt:
 
     FIELD_ENCRYPTION_KEY = [NEW_KEY, OLD_KEY]
 
-Records are re-encrypted with the first key when they are saved. Remove
-the old key only after every record has been saved again; otherwise
-loading the remaining records raises `DecryptionError`.
+To replace a key:
+
+1. Generate a new key with `python manage.py generate_encryption_key`,
+   put it first in `FIELD_ENCRYPTION_KEY`, keep the old key after it, and
+   deploy. New values are now encrypted with the new key.
+2. Re-encrypt the stored values:
+
+       python manage.py rotate_encryption_keys
+
+3. Remove the old key from `FIELD_ENCRYPTION_KEY` and deploy.
+
+`rotate_encryption_keys` re-encrypts the stored values directly. It
+doesn't call `save()`, send signals, or change `auto_now` fields, and it
+can run while the application is writing: a row that changes during the
+run is left alone, since it was saved with the new key. Running it again
+only re-encrypts values that still need it. It prints counts for each
+model and field. Options:
+
+- `app_label` or `app_label.ModelName` arguments limit it to those apps
+  or models;
+- `--dry-run` counts the values that would change, without writing;
+- `--batch-size N` sets how many rows are read and written per
+  transaction (default 1000);
+- `--database ALIAS` selects the database.
+
+If a value can't be decrypted with any configured key, it is left
+unchanged and its primary key is listed, and the command exits with an
+error after processing everything else. Don't remove the old key until a
+run finishes without errors.
 
 ## Querying Encrypted Fields
 
@@ -123,6 +149,19 @@ an error, but the order is meaningless.
 `primary_key=True` (`W003`), since none of these can work on encrypted
 values.
 
+### Saving expressions
+
+The database can't encrypt, so encrypted fields accept only expressions
+whose values are already encrypted, or can be encrypted in Python:
+
+- `Value("x")`, in `create()`, `update()`, or `save()`;
+- `F("other_field")`, when the other field is also encrypted (the stored
+  token is copied);
+- `bulk_update()`.
+
+Other expressions, such as `F()` to an unencrypted field, `Lower()`,
+`Concat()`, or a subquery, raise `FieldError`.
+
 ## Decryption Errors
 
 When a stored value can't be decrypted with any key in
@@ -140,8 +179,10 @@ encrypted field, set:
     FIELD_ENCRYPTION_ALLOW_PLAINTEXT = True
 
 With this setting, stored values that are not encrypted are returned as
-they are, and are encrypted the next time each record is saved. Load and
-save every record, then remove the setting. Values that *are* encrypted
+they are, and are encrypted the next time each record is saved. To
+encrypt them all at once, run `python manage.py rotate_encryption_keys`
+while the setting is on (it reports them as "plaintext encrypted"), then
+remove the setting. Values that *are* encrypted
 but can't be decrypted still raise `DecryptionError`, so a wrong key
 can't cause data to be encrypted twice.
 

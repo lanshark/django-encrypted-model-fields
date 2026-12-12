@@ -73,10 +73,53 @@ Keys:
 - `manage.py generate_encryption_key` prints a new Fernet key. It works in projects
   that already import the fields.
 
+Key rotation command (1.0.0; see `adr/0006-rotate-stored-tokens.md`):
+
+- `manage.py rotate_encryption_keys [app_label[.ModelName] ...]` re-encrypts
+  every stored value of every encrypted field with the first key in
+  `FIELD_ENCRYPTION_KEY`, using `MultiFernet.rotate()`. With no arguments it covers
+  every installed concrete model; inherited fields are processed once, on the model
+  that defines them. Proxy and unmanaged models are skipped.
+- It reads and writes stored tokens directly: values are not converted to
+  Python types, `save()` is not called, no signals are sent, and `auto_now` fields do
+  not change.
+- Each value is written with a conditional update that matches the token
+  that was read. If the row changed in the meantime, it is left alone and counted as
+  changed during the run, so the command can run while the application is writing.
+- Values that the first key already decrypts are skipped. NULL values are
+  skipped.
+- A value that no configured key can decrypt is left unchanged and reported
+  by model, field, and primary key (never the value). The command processes the
+  remaining values and then exits with an error.
+- With `FIELD_ENCRYPTION_ALLOW_PLAINTEXT = True`, a stored value that is not
+  a Fernet token is encrypted with the first key, which finishes a plaintext
+  migration. Without the setting, such values are reported as undecryptable.
+- Options: `--batch-size N` (rows per batch and transaction, default 1000),
+  `--database ALIAS` (default `default`), and `--dry-run` (count only; nothing is
+  written).
+- For each model and field it prints the number of values rotated, already
+  current, changed during the run, and undecryptable (and encrypted from plaintext,
+  when allowed), with totals. Undecryptable values are listed by primary key on
+  stderr (at most 20 per field). Models whose primary key is encrypted are skipped
+  with a message.
+
 Saving and loading:
 
 - Saving converts the value with the wrapped field's preparation, then `str()`, then
   encrypts it. `None` is stored as `NULL`.
+- Expressions saved to an encrypted field, through `save()`, `create()`,
+  `update()`, or `bulk_update()`, are handled as follows (see
+  `adr/0005-expressions-on-encrypted-fields.md`):
+  - A top-level `Value(x)` is saved as `x` would be (encrypted).
+  - These expressions are passed to the database unchanged, because the values they
+    produce are already encrypted: a `Value` whose `output_field` is an encrypted
+    field, a column reference (`F()`) to an encrypted field, `Case`/`When` whose
+    results are all of these (what `bulk_update()` builds), and `Cast` of one of
+    these.
+  - Any other expression (for example `F()` to a plain field, `Lower()`, `Concat()`,
+    or a subquery) raises `FieldError`, because the database cannot encrypt.
+  - `get_db_prep_value` returns the encrypted token, like `get_db_prep_save`, because
+    Django 5.2.0 prepares the `Value`s inside `bulk_update()`'s `CASE` with it.
 - Values are decrypted only when loaded from the database
   (`from_db_value`). `to_python` performs type conversion only and never decrypts.
 - A stored value that cannot be decrypted raises
@@ -139,6 +182,19 @@ Queries:
   `datetime`; a custom decoder is used when loading.
 - (1.0.0) `filter(enc_json_field__key="x")` and `filter(enc_json_field__has_key="x")`
   raise `FieldError`; `filter(enc_json_field__isnull=True)` works.
+- (1.0.0) `update(enc_char_field=Value("x"))`, `create(enc_char_field=Value("x"))`,
+  `bulk_update()` of encrypted fields, and `update(enc_text_field=F("enc_char_field"))`
+  store values that load back correctly and start with `gAAAAA`;
+  `update(enc_char_field=F("id"))` and `update(enc_char_field=Lower("enc_char_field"))`
+  raise `FieldError`.
+- (1.0.0) After data is written with key A, `rotate_encryption_keys` run with
+  `[B, A]` makes every value readable with `[B]` alone; a second run rotates nothing;
+  `auto_now` fields keep their values; `--dry-run` writes nothing; a row changed
+  between read and write is not overwritten; an undecryptable value is reported by
+  primary key, left unchanged, and makes the command exit with an error. This holds
+  on SQLite, PostgreSQL, and MySQL.
+- (1.0.0) With `FIELD_ENCRYPTION_ALLOW_PLAINTEXT = True`, `rotate_encryption_keys`
+  encrypts plaintext stored values, which then load without the setting.
 
 ## Constraints
 

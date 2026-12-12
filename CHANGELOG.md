@@ -1,6 +1,25 @@
 # django-encrypted-model-field Changelog
 
 - Unreleased
+  - Fixes:
+    - `bulk_update()`, and `update()` with `Value()` or `F()`, on an
+      encrypted field stored the encrypted text of the SQL expression
+      (such as `"CASE WHEN ..."`) instead of the value. They now store
+      the value, and `create()` with `Value()` encrypts it instead of
+      storing plaintext. Expressions the database would have to encrypt,
+      such as `Lower()` or `F()` to an unencrypted field, raise
+      `FieldError`.
+    - `EncryptedBooleanField` prepares values like `BooleanField` before
+      saving, so an invalid value raises `ValidationError` on save instead
+      of being stored and failing when loaded.
+  - New:
+    - `manage.py rotate_encryption_keys` re-encrypts every stored
+      encrypted value with the first key in `FIELD_ENCRYPTION_KEY`, so an
+      old key can be removed. It works on the stored values, in batches,
+      without calling `save()`, and doesn't overwrite rows changed while
+      it runs. With `FIELD_ENCRYPTION_ALLOW_PLAINTEXT = True` it also
+      encrypts plaintext values, finishing a migration from unencrypted
+      columns. See "Rotating keys" in the README.
   - New fields:
     - `EncryptedDecimalField`, `EncryptedFloatField`,
       `EncryptedUUIDField`, `EncryptedURLField`, `EncryptedTimeField`,

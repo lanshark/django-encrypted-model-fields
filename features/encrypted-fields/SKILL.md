@@ -7,8 +7,8 @@ description: Use when changing encrypted model field behavior, key handling (FIE
 
 Use this skill when changing `features/encrypted-fields/` requirements or implementation
 code for Encrypted Fields: `encrypted_model_fields/fields.py`, the
-`generate_encryption_key` management command, `testapp/`, and the README sections on
-usage and keys.
+`generate_encryption_key` and `rotate_encryption_keys` management commands,
+`testapp/`, and the README sections on usage and keys.
 
 ## Before Editing Code
 
@@ -31,6 +31,10 @@ usage and keys.
 - Every field type in `testapp.models.TestModel` must round-trip in the tests; add a
   model field and a migration when a new field type is added.
 - Test timezone-sensitive behavior with a non-UTC `TIME_ZONE`.
+- `rotate_encryption_keys` works on stored tokens (ADR 0006): never load and `save()`
+  models in it, and keep writes conditional on the token that was read.
+- Expressions saved to encrypted fields must yield encrypted values (ADR 0005); when
+  adding support for a new expression, add it to `_yields_encrypted` with a test.
 - Behavior that users can observe (errors, settings, lookups) must also be documented
   in the README.
 
