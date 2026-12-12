@@ -336,6 +336,31 @@ the value (exports, APIs, your own display methods unless they call
 `mask()`) aren't masked. The package doesn't import
 `encrypted_model_fields.admin` unless you do.
 
+## Type Checking
+
+From 1.1.0, the package ships type hints (`py.typed`), checked with mypy
+and [django-stubs](https://github.com/typeddjango/django-stubs) in strict
+mode. With the django-stubs mypy plugin, model attributes get their
+Python types, `null=True` included:
+
+```python
+class Customer(models.Model):
+    name = EncryptedCharField(max_length=100)
+    born = EncryptedDateField(null=True)
+    photo = EncryptedBinaryField(null=True)
+
+
+reveal_type(customer.name)  # str
+reveal_type(customer.born)  # datetime.date | None
+reveal_type(customer.photo)  # bytes | None (always bytes, unlike BinaryField)
+```
+
+A search index is `str | None`, since its value is None whenever the
+source's is. The field classes take two type parameters, as Django's do
+in django-stubs, and can be subscripted at runtime
+(`EncryptedCharField[str, str]`). Annotations may become more precise in
+a minor release; see "Public API and Stability".
+
 ## Decryption Errors
 
 When a stored value can't be decrypted with any key in
@@ -377,6 +402,8 @@ version:
   `masked_fields` and `can_view_unmasked()`) and `mask()`, with the
   mask format (from 1.1.0);
 - `encrypted_model_fields.__version__`;
+- the type hints of these names (from 1.1.0), which a minor release may
+  make more precise but not incompatible with how the names work;
 - the settings `FIELD_ENCRYPTION_KEY`, `FIELD_ENCRYPTION_ALLOW_PLAINTEXT`,
   and `FIELD_ENCRYPTION_SEARCH_KEY` (from 1.1.0);
 - the system check IDs `encrypted_model_fields.W001`, `W002`, and `W003`,
@@ -477,11 +504,18 @@ The project uses [uv](https://docs.astral.sh/uv/) and
     uv sync                               # create .venv with the dev tools
     uv run pre-commit install             # run the checks on every commit
     uv run pytest                         # run the tests with coverage (SQLite)
-    uv run pre-commit run --all-files     # lint, format, and other checks
+    uv run pre-commit run --all-files     # lint, format, type check, and other checks
+    uv run mypy                           # strict type check on its own
     uv build                              # build the wheel and sdist
 
 Add new files with `git add` before running pre-commit: it only checks
 files that git tracks.
+
+The type check needs Python 3.11 or later (django-stubs 6.1 does), so
+create the development environment with a newer Python than 3.10, for
+example `uv sync --python 3.14`; mypy still checks the code against
+Python 3.10. `testapp/typing_checks.py` pins the types users see, with
+`assert_type()`.
 
 To run the tests against PostgreSQL or MySQL, set `DB_BACKEND` and the
 connection variables (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`,

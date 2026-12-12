@@ -1336,6 +1336,18 @@ Step 3:
 - Documentation only; `uv run pytest` (216 passed, 1 skipped) and
   `uv run pre-commit run --all-files` pass.
 
+### 2026-12-12 - Type hints
+
+Prompt:
+
+> start on the type modiications (recorded in `features/packaging-tooling/history.md`)
+
+Intent:
+
+- Annotate this feature's code for strict mypy with django-stubs, with no runtime
+  behavior change. Requirements, the ADR, and verification are in the
+  packaging-tooling feature (`docs/adr/0006-ship-type-hints.md`).
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

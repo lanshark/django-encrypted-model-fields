@@ -956,6 +956,103 @@ Verification:
   present.
 - Documentation only; `uv run pre-commit run --all-files` passes.
 
+### 2026-12-12 - Type hints and py.typed
+
+Prompt:
+
+> I changed my mind.  Stash all this prep work and start on the type modiications
+>
+> Approve, run all steps
+
+Intent:
+
+- The 1.1.0 release prep is stashed (`stash@{0}`, "1.1.0 release prep"); type hints
+  go into 1.1.0 first. Ship `py.typed`, annotate the whole package, check it with
+  mypy and django-stubs in strict mode through a local pre-commit hook (so CI's lint
+  job runs it), pin user-visible types with `assert_type()` checks, and record the
+  decision and versioning rule in `docs/adr/0006-ship-type-hints.md`. No runtime
+  behavior changes. Steps: docs and ADR; tooling and `fields.py`; `admin.py` and the
+  commands; `py.typed`, checks, and docs.
+
+Affected documents:
+
+- `docs/adr/0006-ship-type-hints.md`, `docs/adr/0005-public-api-and-versioning.md`
+  (status note), `features/packaging-tooling/feature.md`,
+  `features/encrypted-fields/history.md`, `features/admin-masking/history.md`,
+  `README.md`, `CHANGELOG.md`, `docs/architecture.md`
+
+Implementation summary:
+
+- Step 1 (`9413a44`): ADR 0006 (Accepted with the plan's approval), the ADR 0005
+  status note, `feature.md` requirements, history notes in the other features.
+- Step 2:
+  - `pyproject.toml`: `mypy>=1.16` and `django-stubs[compatible-mypy]>=6.1` in the
+    `dev` group, only for Python 3.11+ (environment markers): django-stubs 6.1, which
+    matches Django 6.1, requires Python 3.11, and the package supports 3.10. mypy
+    still checks for Python 3.10 (`python_version = "3.10"`). The lint job uses uv's
+    default (latest) Python, so it has them; a Python 3.10 development environment
+    does not run the mypy hook. `[tool.mypy]` (strict, the django-stubs plugin) and
+    `[tool.django-stubs]` (test settings). In this step `files` lists only
+    `__init__.py` and `fields.py`, so each commit passes its own hooks.
+  - `.pre-commit-config.yaml`: a local `mypy` hook (`uv run mypy`).
+  - `fields.py`: every function annotated. `EncryptedMixin` and
+    `_SearchLookupMixin` subclass `Field[Any, Any]` and `Lookup[Any]` for type
+    checkers only (`_FieldBase`/`_LookupBase` are `object` at runtime);
+    annotation-only declarations of `_unique`, `db_index`, and `_validators`,
+    which django-stubs does not declare; `get_transform()` returns `NoReturn` (it
+    always raises); `cast()` where the value is known (search text is never bytes,
+    the index exists when a search lookup runs). One `type: ignore[attr-defined]`,
+    commented: django-stubs does not declare `F.name`. The search lookups return SQL
+    params as a tuple instead of a list (Django accepts either).
+- Step 3: mypy `files` widened to the whole package; strict mypy passes.
+  - `admin.py`: `MaskedFieldsAdminMixin` subclasses `ModelAdmin[Any]` for type
+    checkers only. Its `ModelAdmin` overrides return `Any`, because they return
+    display callables where Django accepts them and django-stubs types `fields`,
+    `readonly_fields`, and `list_display` as strings only. The display callable's
+    description is set with `admin.display(description=...)` (which sets the same
+    `short_description` attribute) instead of assigning the attribute.
+  - The three commands: every function annotated; `cast()` where the type is known
+    (an index's source is an encrypted field, concrete fields have a column,
+    rotated values have a new token); `cursor.rowcount == 1` wrapped in `bool()`.
+- Step 4:
+  - `testapp/typing_checks.py` (checked by mypy, not run by pytest) showed that the
+    type-checker-only `Field[Any, Any]` base made every field attribute `Any`, and
+    that without it `null=True` was lost: django-stubs 6.1 applies `null=True`
+    through overloaded `__init__` self types on generic field classes. So the
+    field classes are now generic over `_ST`/`_GT` for type checkers: their Django
+    bases are module aliases (`_CharField` and so on), which are the django-stubs
+    generics for mypy and `_Unsubscripted(...)` wrappers at runtime, whose `[...]`
+    returns the plain Django class. `EncryptedMixin` and `EncryptedSearchIndex` get
+    a runtime-only `__class_getitem__` returning the class. Annotations use
+    `EncryptedMixin[Any, Any]` and `EncryptedSearchIndex[Any, Any]`.
+    `EncryptedBinaryField` has type-checker-only `__init__` overloads giving
+    `bytes`; `EncryptedSearchIndex.__init__` has a self type giving `str | None`.
+  - `from __future__ import annotations` in the package's modules. Found by the
+    Python 3.10–3.13 runs: `type[Lookup[Any]]` in `get_lookup()`'s annotation was
+    evaluated at import and Django's `Lookup` is not subscriptable; Python 3.14+
+    (the local default) evaluates annotations lazily, which hid it. The step 2 and
+    3 commits (`3a0f09e`, `525eeab`) therefore fail to import on Python 3.10–3.13;
+    this commit fixes it (the commits were not rewritten).
+  - `encrypted_model_fields/py.typed`, the `Typing :: Typed` classifier, mypy
+    `files` adds `testapp/typing_checks.py`; `testapp/test_typing.py` (3 tests:
+    runtime bases unchanged, subscripting returns the class, `py.typed` present).
+  - README "Type Checking", the public API list, Development (mypy, Python 3.11+
+    for the type check); CHANGELOG; `docs/architecture.md`.
+
+Verification:
+
+- `uv run mypy`: no issues in 9 files (strict), including every `assert_type()`.
+- `uv run pytest`: 238 passed, 1 skipped on SQLite with Python 3.10/Django 5.2,
+  Python 3.12/Django 6.0, Python 3.13/Django 6.1, the lowest versions, and Python
+  3.15/Django 6.1; PostgreSQL 14 (Python 3.10/Django 5.2) and 18 (Django 6.1); MySQL
+  8.0 (Python 3.10/Django 5.2) and 8.4 (Python 3.14/Django 6.1). Podman containers
+  stopped afterwards. Before the `__future__` import, every run below Python 3.14
+  failed to import the package.
+- `uv build`: the wheel and sdist contain `py.typed`; the wheel metadata has
+  `Typing :: Typed`; `twine check --strict` passes. The publish workflow's wheel test,
+  run locally with Python 3.10: 238 passed, 1 skipped.
+- `uv run pre-commit run --all-files`: all hooks pass, including mypy.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

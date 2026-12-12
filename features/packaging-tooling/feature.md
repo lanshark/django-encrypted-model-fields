@@ -131,6 +131,31 @@ Repository and release tooling (1.0.0; issues #4–#6):
 - `CODE_OF_CONDUCT.md` is the Contributor Covenant 2.1, with the maintainer's email
   address as the enforcement contact.
 
+Type hints (1.1.0; see `docs/adr/0006-ship-type-hints.md`):
+
+- The package ships `encrypted_model_fields/py.typed` (PEP 561) and the
+  `Typing :: Typed` classifier; the wheel contains `py.typed`.
+- Every function and method in `encrypted_model_fields` is annotated, and
+  `mypy` with the `django-stubs` plugin passes in strict mode on the package. Tests
+  are not type checked, except `testapp/typing_checks.py`.
+- `mypy` and `django-stubs` are in the `dev` dependency group only, and
+  mypy is configured in `pyproject.toml`. A local pre-commit hook runs
+  `uv run mypy`, so the CI lint job runs it too.
+- `testapp/typing_checks.py` is checked by mypy and uses `assert_type()` to
+  pin what users see: field attributes load as their Python types (`str`, `bytes` for
+  `EncryptedBinaryField`, and so on), and the public functions' signatures.
+- Mixins that are used only with Django classes (`EncryptedMixin`,
+  `MaskedFieldsAdminMixin`) get those classes as bases for type checkers only
+  (`if TYPE_CHECKING:`), and the field classes are generic over django-stubs'
+  `_ST`/`_GT` for type checkers only (their Django bases are aliases that are the
+  plain classes at runtime); the runtime class bases are unchanged. The field classes
+  and `EncryptedSearchIndex` can be subscripted at runtime (`X[...]` is `X`).
+- The package's modules use `from __future__ import annotations`, so annotations
+  are not evaluated at runtime (Django's `Lookup` is not subscriptable before
+  Python 3.14 evaluates annotations lazily).
+- mypy and django-stubs need Python 3.11+ (django-stubs 6.1); they are installed only
+  there, and mypy checks for Python 3.10.
+
 ## Acceptance Criteria
 
 - `uv build` succeeds and produces a wheel and sdist versioned from `pyproject.toml`.
@@ -166,6 +191,10 @@ Repository and release tooling (1.0.0; issues #4–#6):
   merged). Met: on 2026-12-11 the Community standards page ticks README, code of
   conduct, contributing guide, license, security policy, issue templates, and pull
   request template.
+
+- (1.1.0) `uv run mypy` passes in strict mode, including the `assert_type()` checks;
+  the pre-commit hook and the CI lint job run it; the built wheel contains
+  `py.typed` and its metadata has `Typing :: Typed`.
 
 ## Constraints
 

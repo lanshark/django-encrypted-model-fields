@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted
+Accepted. Type hints are part of the public API from 1.1.0; see
+`0006-ship-type-hints.md` for what may change in minor releases.
 
 ## Date
 

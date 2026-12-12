@@ -5,14 +5,18 @@ rotate_encryption_keys (adr/0006-rotate-stored-tokens.md): it reads stored token
 writes with conditional updates, without save().
 """
 
+from __future__ import annotations
+
 import dataclasses
+from typing import Any, cast
 
 import cryptography.fernet
 from django.apps import apps
 from django.core.exceptions import ImproperlyConfigured
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.db import DEFAULT_DB_ALIAS, connections, router, transaction
-from django.db.models import ExpressionWrapper, F, Model, TextField
+from django.db.backends.base.base import BaseDatabaseWrapper
+from django.db.models import ExpressionWrapper, F, Field, Model, TextField
 
 from encrypted_model_fields.fields import (
     EncryptedMixin,
@@ -33,7 +37,7 @@ class _IndexResult:
     updated: int = 0
     current: int = 0
     changed: int = 0
-    undecryptable: list = dataclasses.field(default_factory=list)
+    undecryptable: list[Any] = dataclasses.field(default_factory=list)
 
 
 class Command(BaseCommand):
@@ -43,7 +47,7 @@ class Command(BaseCommand):
         "or after changing an index's context."
     )
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument(
             "labels",
             nargs="*",
@@ -70,7 +74,9 @@ class Command(BaseCommand):
             help="Count the digests that are missing or out of date, without writing anything.",
         )
 
-    def handle(self, *args, labels: list[str], batch_size: int, database: str, dry_run: bool, **options):
+    def handle(
+        self, *args: Any, labels: list[str], batch_size: int, database: str, dry_run: bool, **options: Any
+    ) -> None:
         if batch_size < 1:
             raise CommandError("--batch-size must be a positive integer.")
         if database not in connections:
@@ -84,7 +90,7 @@ class Command(BaseCommand):
         self.allow_plaintext = _allow_plaintext()
         self.verbosity = options["verbosity"]
 
-        results = {}
+        results: dict[str, _IndexResult] = {}
         for model, indexes in self._targets(labels, database):
             self._rebuild_model(model, indexes, database, batch_size, results)
 
@@ -96,9 +102,11 @@ class Command(BaseCommand):
                 "their digests were left unchanged."
             )
 
-    def _targets(self, labels: list[str], database: str) -> list[tuple[type[Model], list[EncryptedSearchIndex]]]:
+    def _targets(
+        self, labels: list[str], database: str
+    ) -> list[tuple[type[Model], list[EncryptedSearchIndex[Any, Any]]]]:
         """Return (model, indexes) pairs to rebuild on this database, in label order."""
-        selected: dict[type[Model], list[EncryptedSearchIndex]] = {}
+        selected: dict[type[Model], list[EncryptedSearchIndex[Any, Any]]] = {}
         for model, field_name in self._labelled_models(labels):
             if model._meta.proxy or not model._meta.managed or not router.allow_migrate_model(database, model):
                 continue
@@ -123,7 +131,7 @@ class Command(BaseCommand):
     def _labelled_models(self, labels: list[str]) -> list[tuple[type[Model], str | None]]:
         if not labels:
             return [(model, None) for model in apps.get_models()]
-        models = []
+        models: list[tuple[type[Model], str | None]] = []
         for label in labels:
             app_label, _, rest = label.partition(".")
             model_name, _, field_name = rest.partition(".")
@@ -137,7 +145,14 @@ class Command(BaseCommand):
                 raise CommandError(str(e)) from e
         return models
 
-    def _rebuild_model(self, model, indexes, database: str, batch_size: int, results: dict) -> None:
+    def _rebuild_model(
+        self,
+        model: type[Model],
+        indexes: list[EncryptedSearchIndex[Any, Any]],
+        database: str,
+        batch_size: int,
+        results: dict[str, _IndexResult],
+    ) -> None:
         for index in indexes:
             results[f"{model._meta.label}.{index.name}"] = _IndexResult()
         # Read the stored source tokens (a TextField output skips decryption) and the
@@ -164,7 +179,17 @@ class Command(BaseCommand):
                         token, stored = values[2 * i], values[2 * i + 1]
                         self._rebuild_value(model, index, pk, db_pk, token, stored, connection, results)
 
-    def _rebuild_value(self, model, index, pk, db_pk, token, stored, connection, results) -> None:
+    def _rebuild_value(
+        self,
+        model: type[Model],
+        index: EncryptedSearchIndex[Any, Any],
+        pk: Any,
+        db_pk: Any,
+        token: str | bytes | None,
+        stored: str | None,
+        connection: BaseDatabaseWrapper,
+        results: dict[str, _IndexResult],
+    ) -> None:
         result = results[f"{model._meta.label}.{index.name}"]
         if isinstance(token, bytes):
             token = token.decode("utf-8")
@@ -180,11 +205,14 @@ class Command(BaseCommand):
         else:
             result.changed += 1
 
-    def _digest(self, index: EncryptedSearchIndex, token: str | None, connection) -> str | None:
+    def _digest(
+        self, index: EncryptedSearchIndex[Any, Any], token: str | None, connection: BaseDatabaseWrapper
+    ) -> str | None:
         """Return the digest for a stored source token, or raise InvalidToken."""
         if token is None:
             return None
-        source = index.model._meta.get_field(index.source)
+        # _targets() only selects indexes, whose E001 check requires an encrypted source.
+        source = cast(EncryptedMixin[Any, Any], index.model._meta.get_field(index.source))
         try:
             plaintext = self.crypter.decrypt(token.encode("utf-8")).decode("utf-8")
         except cryptography.fernet.InvalidToken:
@@ -195,7 +223,7 @@ class Command(BaseCommand):
         text = source._search_text(source._from_db_plaintext(plaintext, connection))
         return None if text is None else _search_digest(text, index.search_context)
 
-    def _report(self, results: dict) -> None:
+    def _report(self, results: dict[str, _IndexResult]) -> None:
         updated_label = "would be updated" if self.dry_run else "updated"
         totals = _IndexResult()
         for name, result in results.items():
@@ -222,12 +250,20 @@ def _summary(result: _IndexResult, updated_label: str) -> str:
     )
 
 
-def _search_indexes(model: type[Model]) -> list[EncryptedSearchIndex]:
+def _search_indexes(model: type[Model]) -> list[EncryptedSearchIndex[Any, Any]]:
     """Return the model's own search indexes (inherited ones belong to the parent)."""
     return [field for field in model._meta.local_concrete_fields if isinstance(field, EncryptedSearchIndex)]
 
 
-def _write_if_unchanged(model, index, db_pk, token, old_digest, new_digest, connection) -> bool:
+def _write_if_unchanged(
+    model: type[Model],
+    index: EncryptedSearchIndex[Any, Any],
+    db_pk: Any,
+    token: str | None,
+    old_digest: str | None,
+    new_digest: str | None,
+    connection: BaseDatabaseWrapper,
+) -> bool:
     """Write new_digest only if the row still holds the token and digest that were read.
 
     The token condition applies when the source is in the same table; it catches a
@@ -235,7 +271,7 @@ def _write_if_unchanged(model, index, db_pk, token, old_digest, new_digest, conn
     """
     quote = connection.ops.quote_name
     conditions = [f"{quote(model._meta.pk.column)} = %s"]
-    params = [new_digest, db_pk]
+    params: list[Any] = [new_digest, db_pk]
     for column, value in ((index.column, old_digest), (_same_table_source_column(model, index), token)):
         if column is None:
             continue
@@ -244,12 +280,13 @@ def _write_if_unchanged(model, index, db_pk, token, old_digest, new_digest, conn
         else:
             conditions.append(f"{quote(column)} = %s")
             params.append(value)
-    sql = f"UPDATE {quote(model._meta.db_table)} SET {quote(index.column)} = %s WHERE {' AND '.join(conditions)}"
+    index_column = cast(str, index.column)  # Search indexes are concrete, so they have a column.
+    sql = f"UPDATE {quote(model._meta.db_table)} SET {quote(index_column)} = %s WHERE {' AND '.join(conditions)}"
     with connection.cursor() as cursor:
         cursor.execute(sql, params)
-        return cursor.rowcount == 1
+        return bool(cursor.rowcount == 1)
 
 
-def _same_table_source_column(model, index) -> str | None:
-    source = model._meta.get_field(index.source)
+def _same_table_source_column(model: type[Model], index: EncryptedSearchIndex[Any, Any]) -> str | None:
+    source = cast("Field[Any, Any]", model._meta.get_field(index.source))
     return source.column if source in model._meta.local_concrete_fields else None

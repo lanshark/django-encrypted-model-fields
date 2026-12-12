@@ -34,6 +34,12 @@
       masks a value for your own display code, and system check error
       `encrypted_model_fields.E004` reports invalid settings. See
       "Masking Values in the Admin" in the README.
+    - Type hints: the package ships `py.typed` and is checked with mypy
+      and django-stubs in strict mode. With the django-stubs plugin,
+      model attributes of encrypted fields get their Python types,
+      including `null=True` (for example `datetime.date | None`), and
+      `EncryptedBinaryField` values are `bytes`. See "Type Checking" in
+      the README.
     - System check errors `encrypted_model_fields.E001` (the index's
       source isn't an encrypted field), `E002` (unsupported source type),
       and `E003` (missing or invalid search key). The `W001` warning for
