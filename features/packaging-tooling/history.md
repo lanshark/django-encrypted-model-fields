@@ -981,6 +981,30 @@ Affected documents:
   `features/encrypted-fields/history.md`, `features/admin-masking/history.md`,
   `README.md`, `CHANGELOG.md`, `docs/architecture.md`
 
+Implementation summary:
+
+- Step 1 (`9413a44`): ADR 0006 (Accepted with the plan's approval), the ADR 0005
+  status note, `feature.md` requirements, history notes in the other features.
+- Step 2:
+  - `pyproject.toml`: `mypy>=1.16` and `django-stubs[compatible-mypy]>=6.1` in the
+    `dev` group, only for Python 3.11+ (environment markers): django-stubs 6.1, which
+    matches Django 6.1, requires Python 3.11, and the package supports 3.10. mypy
+    still checks for Python 3.10 (`python_version = "3.10"`). The lint job uses uv's
+    default (latest) Python, so it has them; a Python 3.10 development environment
+    does not run the mypy hook. `[tool.mypy]` (strict, the django-stubs plugin) and
+    `[tool.django-stubs]` (test settings). In this step `files` lists only
+    `__init__.py` and `fields.py`, so each commit passes its own hooks.
+  - `.pre-commit-config.yaml`: a local `mypy` hook (`uv run mypy`).
+  - `fields.py`: every function annotated. `EncryptedMixin` and
+    `_SearchLookupMixin` subclass `Field[Any, Any]` and `Lookup[Any]` for type
+    checkers only (`_FieldBase`/`_LookupBase` are `object` at runtime);
+    annotation-only declarations of `_unique`, `db_index`, and `_validators`,
+    which django-stubs does not declare; `get_transform()` returns `NoReturn` (it
+    always raises); `cast()` where the value is known (search text is never bytes,
+    the index exists when a search lookup runs). One `type: ignore[attr-defined]`,
+    commented: django-stubs does not declare `F.name`. The search lookups return SQL
+    params as a tuple instead of a list (Django accepts either).
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

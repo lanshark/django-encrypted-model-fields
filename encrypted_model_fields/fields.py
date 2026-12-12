@@ -4,6 +4,8 @@ import hashlib
 import hmac
 import itertools
 import json
+from collections.abc import Iterable
+from typing import TYPE_CHECKING, Any, NoReturn, cast
 
 import cryptography.fernet
 import django.db.models
@@ -17,16 +19,27 @@ from django.core.exceptions import (
     ValidationError,
 )
 from django.core.signals import setting_changed
+from django.db.backends.base.base import BaseDatabaseWrapper
 from django.db.backends.base.operations import BaseDatabaseOperations
 from django.db.backends.utils import format_number
 from django.db.models.expressions import Case, Col, F, Value, When
 from django.db.models.functions import Cast
-from django.db.models.lookups import Exact, In
+from django.db.models.lookups import Exact, In, Lookup
 from django.db.models.query_utils import DeferredAttribute
 from django.db.models.signals import class_prepared
 from django.dispatch import receiver
 from django.utils import timezone
 from django.utils.functional import cached_property
+
+if TYPE_CHECKING:
+    from django.db.models.sql.compiler import SQLCompiler, _AsSqlType
+
+    # The mixins are only used with these classes; type checkers see them as bases.
+    _FieldBase = django.db.models.Field[Any, Any]
+    _LookupBase = Lookup[Any]
+else:
+    _FieldBase = object
+    _LookupBase = object
 
 # The public API (docs/adr/0005-public-api-and-versioning.md). get_crypter and
 # parse_key are kept for compatibility. CRYPTER is too, but it is left out so that
@@ -60,7 +73,7 @@ __all__ = [
 ]
 
 
-def parse_key(key):
+def parse_key(key: str | bytes) -> cryptography.fernet.Fernet:
     """
     If the key is a string we need to ensure that it can be decoded
     :param key:
@@ -69,7 +82,7 @@ def parse_key(key):
     return cryptography.fernet.Fernet(key)
 
 
-def get_crypter():
+def get_crypter() -> cryptography.fernet.MultiFernet:
     configured_keys = getattr(settings, "FIELD_ENCRYPTION_KEY", None)
 
     if configured_keys is None:
@@ -105,26 +118,26 @@ def _get_cached_crypter() -> cryptography.fernet.MultiFernet:
 
 
 @receiver(setting_changed)
-def _reset_crypter(*, setting: str, **kwargs) -> None:
+def _reset_crypter(*, setting: str, **kwargs: Any) -> None:
     """Drop the cached crypter when FIELD_ENCRYPTION_KEY changes (e.g. override_settings)."""
     global _crypter
     if setting == "FIELD_ENCRYPTION_KEY":
         _crypter = None
 
 
-def __getattr__(name: str):
+def __getattr__(name: str) -> cryptography.fernet.MultiFernet:
     # Keep the module-level CRYPTER attribute readable without building it at import time.
     if name == "CRYPTER":
         return _get_cached_crypter()
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
-def encrypt_str(s):
+def encrypt_str(s: str) -> bytes:
     # be sure to encode the string to bytes
     return _get_cached_crypter().encrypt(s.encode("utf-8"))
 
 
-def decrypt_str(t):
+def decrypt_str(t: str) -> str:
     # be sure to decode the bytes to a string
     return _get_cached_crypter().decrypt(t.encode("utf-8")).decode("utf-8")
 
@@ -191,7 +204,7 @@ def _search_digests(text: str, context: str) -> list[str]:
 
 
 @receiver(setting_changed)
-def _reset_search_keys(*, setting: str, **kwargs) -> None:
+def _reset_search_keys(*, setting: str, **kwargs: Any) -> None:
     """Drop the cached search keys and subkeys when FIELD_ENCRYPTION_SEARCH_KEY changes."""
     global _search_keys
     if setting == _SEARCH_KEY_SETTING:
@@ -239,7 +252,7 @@ _ALLOWED_LOOKUPS = frozenset({"isnull"})
 _SEARCH_LOOKUPS = frozenset({"exact", "in"})
 
 
-def _output_field(expression):
+def _output_field(expression: Any) -> Any:
     """Return the expression's output field, or None if it cannot be determined."""
     try:
         return expression._output_field_or_none
@@ -247,14 +260,19 @@ def _output_field(expression):
         return None
 
 
-class EncryptedMixin:
+class EncryptedMixin(_FieldBase):
     # Whether an EncryptedSearchIndex may use this field as its source (ADR 0007).
     _search_supported = True
     # Whether FIELD_ENCRYPTION_ALLOW_PLAINTEXT passes unencrypted stored values through
     # (ADR 0008: not for binary values).
     _plaintext_supported = True
 
-    def get_lookup(self, lookup_name):
+    # Field attributes that django-stubs does not declare (annotations only).
+    _unique: bool
+    db_index: bool
+    _validators: list[Any]
+
+    def get_lookup(self, lookup_name: str) -> type[Lookup[Any]] | None:
         if lookup_name in _ALLOWED_LOOKUPS:
             return super().get_lookup(lookup_name)
         has_index = self._search_index() is not None
@@ -278,15 +296,15 @@ class EncryptedMixin:
                 return field
         return None
 
-    def get_transform(self, lookup_name):
+    def get_transform(self, lookup_name: str) -> NoReturn:
         raise FieldError(f"{self} is encrypted and does not support the '{lookup_name}' transform.")
 
-    def check(self, **kwargs):
+    def check(self, **kwargs: Any) -> list[checks.CheckMessage]:
         return [*super().check(**kwargs), *self._check_encrypted_options()]
 
     def _check_encrypted_options(self) -> list[checks.CheckMessage]:
         hint = "Encrypted values are randomized, so the database cannot compare or index them."
-        warnings = []
+        warnings: list[checks.CheckMessage] = []
         if self.primary_key:
             warnings.append(
                 checks.Warning(
@@ -316,7 +334,7 @@ class EncryptedMixin:
             )
         return warnings
 
-    def from_db_value(self, value, expression, connection):
+    def from_db_value(self, value: Any, expression: Any, connection: BaseDatabaseWrapper) -> Any:
         if value is None:
             return value
         if isinstance(value, bytes):
@@ -331,19 +349,19 @@ class EncryptedMixin:
                 ) from e
         return self._from_db_plaintext(value, connection)
 
-    def _decrypt_token(self, token: str):
+    def _decrypt_token(self, token: str) -> str | bytes:
         """Decrypt a stored token to the plaintext that _from_db_plaintext converts."""
         return decrypt_str(token)
 
-    def _from_db_plaintext(self, value, connection):
+    def _from_db_plaintext(self, value: Any, connection: BaseDatabaseWrapper) -> Any:
         """Convert a decrypted database value to its Python type."""
         return self.to_python(value)
 
-    def pre_save(self, model_instance, add):
+    def pre_save(self, model_instance: django.db.models.Model, add: bool) -> Any:
         # Inserts compile expressions without calling get_db_prep_save, so check here too.
         return self._check_save_expression(super().pre_save(model_instance, add))
 
-    def _check_save_expression(self, value):
+    def _check_save_expression(self, value: Any) -> Any:
         """Return a value or expression that is safe to save, or raise FieldError.
 
         The database cannot encrypt, so only expressions whose values are already
@@ -360,7 +378,7 @@ class EncryptedMixin:
             "cannot encrypt it. Save a Python value, Value(), F() to another encrypted field, or use bulk_update()."
         )
 
-    def _yields_encrypted(self, expression) -> bool:
+    def _yields_encrypted(self, expression: Any) -> bool:
         """Return True if every value the expression produces is already encrypted."""
         if isinstance(expression, Value):
             return expression.value is None or isinstance(_output_field(expression), EncryptedMixin)
@@ -368,7 +386,9 @@ class EncryptedMixin:
             return isinstance(expression.target, EncryptedMixin)
         if isinstance(expression, F):
             try:
-                return isinstance(self.model._meta.get_field(expression.name), EncryptedMixin)
+                # django-stubs does not declare F.name, which F.__init__ sets.
+                name: str = expression.name  # type: ignore[attr-defined]
+                return isinstance(self.model._meta.get_field(name), EncryptedMixin)
             except FieldDoesNotExist:
                 return False
         if isinstance(expression, Case):
@@ -381,7 +401,7 @@ class EncryptedMixin:
             return self._yields_encrypted(expression.get_source_expressions()[0])
         return False
 
-    def get_db_prep_save(self, value, connection):
+    def get_db_prep_save(self, value: Any, connection: BaseDatabaseWrapper) -> Any:
         value = self._check_save_expression(value)
         if hasattr(value, "as_sql"):
             # Already encrypted (see _check_save_expression); the database evaluates it.
@@ -398,11 +418,11 @@ class EncryptedMixin:
         # decode the encrypted value to a unicode string, else this breaks in pgsql
         return _get_cached_crypter().encrypt(data).decode("utf-8")
 
-    def _to_db_plaintext(self, value) -> str | bytes:
+    def _to_db_plaintext(self, value: Any) -> str | bytes:
         """Convert a prepared, non-None Python value to the text (or bytes) that is encrypted."""
         return str(value)
 
-    def _search_text(self, value) -> str | None:
+    def _search_text(self, value: Any) -> str | None:
         """Return the text a search index hashes for value, or None for NULL.
 
         It is the text that is encrypted, so saved and searched values match. See
@@ -411,18 +431,19 @@ class EncryptedMixin:
         value = self.get_prep_value(self.to_python(value))
         if value is None:
             return None
-        return self._to_db_plaintext(value)
+        # Only binary fields return bytes, and they cannot have a search index (E002).
+        return cast(str, self._to_db_plaintext(value))
 
-    def get_db_prep_value(self, value, connection, prepared=False):
+    def get_db_prep_value(self, value: Any, connection: BaseDatabaseWrapper, prepared: bool = False) -> Any:
         # The stored form is always the encrypted token. Django 5.2.0 compiles the
         # Value()s inside bulk_update()'s CASE with get_db_prep_value instead of
         # get_db_prep_save, which would write plaintext.
         return self.get_db_prep_save(value, connection)
 
-    def get_internal_type(self):
+    def get_internal_type(self) -> str:
         return "TextField"
 
-    def deconstruct(self):
+    def deconstruct(self) -> Any:
         name, path, args, kwargs = super().deconstruct()
 
         if "max_length" in kwargs:
@@ -444,12 +465,12 @@ class EncryptedDateField(EncryptedMixin, django.db.models.DateField):
 
 
 class EncryptedDateTimeField(EncryptedMixin, django.db.models.DateTimeField):
-    def _to_db_plaintext(self, value) -> str:
+    def _to_db_plaintext(self, value: datetime.datetime) -> str:
         # Store ISO 8601 with the offset on every backend, instead of the backend's
         # adapted value (SQLite and MySQL drop the offset). See ADR 0002.
         return value.isoformat()
 
-    def _search_text(self, value) -> str | None:
+    def _search_text(self, value: Any) -> str | None:
         # The same moment gives the same digest whatever its offset (ADR 0007).
         value = self.get_prep_value(self.to_python(value))
         if value is None:
@@ -458,7 +479,7 @@ class EncryptedDateTimeField(EncryptedMixin, django.db.models.DateTimeField):
             value = value.astimezone(datetime.timezone.utc)
         return self._to_db_plaintext(value)
 
-    def _from_db_plaintext(self, value, connection):
+    def _from_db_plaintext(self, value: Any, connection: BaseDatabaseWrapper) -> Any:
         # Rows written before 0.7.0 on SQLite and MySQL have no offset and are in the
         # connection's time zone, which is how Django itself reads these backends.
         value = super().to_python(value)
@@ -467,7 +488,7 @@ class EncryptedDateTimeField(EncryptedMixin, django.db.models.DateTimeField):
         return value
 
     # credit to Oleg Pesok...
-    def to_python(self, value):
+    def to_python(self, value: Any) -> Any:
         value = super().to_python(value)
 
         if value is not None and settings.USE_TZ and timezone.is_naive(value):
@@ -491,7 +512,7 @@ class EncryptedBinaryField(EncryptedMixin, django.db.models.BinaryField):
     _search_supported = False
     _plaintext_supported = False
 
-    def _to_db_plaintext(self, value) -> bytes:
+    def _to_db_plaintext(self, value: Any) -> bytes:
         if isinstance(value, str):
             raise TypeError(f"{self} stores bytes, not str; encode the text first.")
         return bytes(value)
@@ -499,15 +520,17 @@ class EncryptedBinaryField(EncryptedMixin, django.db.models.BinaryField):
     def _decrypt_token(self, token: str) -> bytes:
         return _get_cached_crypter().decrypt(token.encode("utf-8"))
 
-    def _from_db_plaintext(self, value, connection) -> bytes:
+    def _from_db_plaintext(self, value: Any, connection: BaseDatabaseWrapper) -> bytes:
         return bytes(value)
 
     # The column holds a text token, so do not use BinaryField's binary placeholder
     # (MySQL's "_binary %s"). Django 5.2 calls get_placeholder; 6.0+ get_placeholder_sql.
-    def get_placeholder(self, value, compiler, connection):
+    def get_placeholder(self, value: Any, compiler: "SQLCompiler", connection: BaseDatabaseWrapper) -> str:
         return "%s"
 
-    def get_placeholder_sql(self, value, compiler, connection):
+    def get_placeholder_sql(
+        self, value: Any, compiler: "SQLCompiler", connection: BaseDatabaseWrapper
+    ) -> tuple[str, Any]:
         if hasattr(value, "as_sql"):
             return compiler.compile(value)
         return "%s", (value,)
@@ -517,13 +540,13 @@ class EncryptedBooleanField(EncryptedMixin, django.db.models.BooleanField):
     # Two values: a digest would reveal the value (ADR 0007).
     _search_supported = False
 
-    def _to_db_plaintext(self, value) -> str:
+    def _to_db_plaintext(self, value: Any) -> str:
         return "1" if value else "0"
 
 
 class EncryptedNumberMixin(EncryptedMixin):
     @cached_property
-    def validators(self):
+    def validators(self) -> list[Any]:
         # Encrypted columns are text, so no database limits the value. Use Django's
         # standard range for the wrapped integer type, the same on every backend,
         # instead of asking a connection (which may not be the model's database).
@@ -561,11 +584,11 @@ class EncryptedBigIntegerField(EncryptedNumberMixin, django.db.models.BigInteger
 
 
 class EncryptedDecimalField(EncryptedMixin, django.db.models.DecimalField):
-    def _to_db_plaintext(self, value) -> str:
+    def _to_db_plaintext(self, value: Any) -> str:
         # A numeric column rounds to decimal_places; a text column does not. Round
         # the way Django formats decimals, so loaded values match DecimalField.
         # See features/encrypted-fields/adr/0004-store-decimal-and-json-values.md.
-        return format_number(value, self.max_digits, self.decimal_places)
+        return cast(str, format_number(value, self.max_digits, self.decimal_places))
 
 
 class EncryptedFloatField(EncryptedMixin, django.db.models.FloatField):
@@ -593,13 +616,13 @@ class EncryptedJSONField(EncryptedMixin, django.db.models.JSONField):
 
     # Stored as JSON text with the field's encoder and decoder, not the backend's
     # JSON adaptation. See features/encrypted-fields/adr/0004-store-decimal-and-json-values.md.
-    def _to_db_plaintext(self, value) -> str:
+    def _to_db_plaintext(self, value: Any) -> str:
         return json.dumps(value, cls=self.encoder)
 
-    def _from_db_plaintext(self, value, connection):
+    def _from_db_plaintext(self, value: Any, connection: BaseDatabaseWrapper) -> Any:
         return json.loads(value, cls=self.decoder)
 
-    def _check_supported(self, databases):
+    def _check_supported(self, databases: Any) -> list[checks.CheckMessage]:
         # The column is text, so the database does not need JSON support.
         return []
 
@@ -611,12 +634,12 @@ class _SearchIndexDescriptor(DeferredAttribute):
     dict, so Django does not treat the field as deferred, but they are not returned.
     """
 
-    def __get__(self, instance, cls=None):
+    def __get__(self, instance: Any, cls: Any = None) -> Any:
         if instance is None:
             return self
         return self.field._digest_for(instance)
 
-    def __set__(self, instance, value):
+    def __set__(self, instance: Any, value: Any) -> None:
         # Defining __set__ makes this a data descriptor, so __get__ is used even though
         # the instance dict holds a value.
         instance.__dict__[self.field.attname] = value
@@ -637,9 +660,11 @@ class EncryptedSearchIndex(django.db.models.CharField):
     """
 
     descriptor_class = _SearchIndexDescriptor
-    _DEFAULTS = {"max_length": 64, "db_index": True, "editable": False, "blank": True}
+    _DEFAULTS: dict[str, Any] = {"max_length": 64, "db_index": True, "editable": False, "blank": True}
 
-    def __init__(self, *args, source: str, context: str | None = None, null: bool | None = None, **kwargs):
+    def __init__(
+        self, *args: Any, source: str, context: str | None = None, null: bool | None = None, **kwargs: Any
+    ) -> None:
         self.source = source
         self.context = context
         self._null_from_source = null is None
@@ -647,7 +672,7 @@ class EncryptedSearchIndex(django.db.models.CharField):
             kwargs.setdefault(key, default)
         super().__init__(*args, null=bool(null), **kwargs)
 
-    def contribute_to_class(self, cls, name, *args, **kwargs):
+    def contribute_to_class(self, cls: type[django.db.models.Model], name: str, *args: Any, **kwargs: Any) -> None:
         super().contribute_to_class(cls, name, *args, **kwargs)
         if self._null_from_source:
             # The source may be declared after the index, so also copy once the whole
@@ -655,14 +680,15 @@ class EncryptedSearchIndex(django.db.models.CharField):
             self._copy_null_from_source(cls)
             class_prepared.connect(self._copy_null_from_source, sender=cls)
 
-    def _copy_null_from_source(self, sender, **kwargs) -> None:
+    def _copy_null_from_source(self, sender: Any, **kwargs: Any) -> None:
         source = self._source_field()
         if source is not None:
             self.null = source.null
 
-    def _source_field(self) -> django.db.models.Field | None:
+    def _source_field(self) -> "django.db.models.Field[Any, Any] | None":
         try:
-            return self.model._meta.get_field(self.source)
+            # A relation or generic foreign key here is reported by the E001 check.
+            return cast("django.db.models.Field[Any, Any]", self.model._meta.get_field(self.source))
         except FieldDoesNotExist:
             return None
 
@@ -673,12 +699,12 @@ class EncryptedSearchIndex(django.db.models.CharField):
             return self.context
         return f"{self.model._meta.label_lower}.{self.source}"
 
-    def pre_save(self, model_instance, add):
+    def pre_save(self, model_instance: django.db.models.Model, add: bool) -> Any:
         # Overriding pre_save also makes update_or_create() add this field to the
         # update_fields it saves, so the index follows a changed source.
         return getattr(model_instance, self.attname)
 
-    def _digest_for(self, instance) -> str | None:
+    def _digest_for(self, instance: django.db.models.Model) -> str | None:
         source = self._source_field()
         if not isinstance(source, EncryptedMixin):
             return None  # Reported by the E001 check.
@@ -691,7 +717,7 @@ class EncryptedSearchIndex(django.db.models.CharField):
             return None
         return _search_digest(text, self.search_context)
 
-    def deconstruct(self):
+    def deconstruct(self) -> Any:
         name, path, args, kwargs = super().deconstruct()
         kwargs["source"] = self.source
         if self.context is not None:
@@ -709,7 +735,7 @@ class EncryptedSearchIndex(django.db.models.CharField):
                 kwargs[key] = value
         return name, path, args, kwargs
 
-    def check(self, **kwargs):
+    def check(self, **kwargs: Any) -> list[checks.CheckMessage]:
         return [*super().check(**kwargs), *self._check_search_index()]
 
     def _check_search_index(self) -> list[checks.CheckMessage]:
@@ -723,7 +749,7 @@ class EncryptedSearchIndex(django.db.models.CharField):
                     id="encrypted_model_fields.E001",
                 )
             ]
-        errors = []
+        errors: list[checks.CheckMessage] = []
         if not source._search_supported:
             errors.append(
                 checks.Error(
@@ -747,7 +773,7 @@ class EncryptedSearchIndex(django.db.models.CharField):
         return errors
 
 
-class _SearchLookupMixin:
+class _SearchLookupMixin(_LookupBase):
     """Compare digests on the source field's search index instead of the encrypted column.
 
     The value is prepared as a saved value would be when the lookup is built, so an
@@ -755,42 +781,50 @@ class _SearchLookupMixin:
     computed when the query is compiled, with every configured search key.
     """
 
-    def _search_text(self, value) -> str | None:
+    def _search_text(self, value: Any) -> str | None:
         if hasattr(value, "resolve_expression"):
             raise FieldError(
                 f"{self.lhs.output_field} is encrypted and can only be compared with Python values, not {value!r}."
             )
-        return self.lhs.output_field._search_text(value)
+        output_field: EncryptedMixin = self.lhs.output_field
+        return output_field._search_text(value)
 
-    def _index_sql(self, compiler, connection) -> tuple[str, list]:
+    def _index_sql(self, compiler: "SQLCompiler", connection: BaseDatabaseWrapper) -> "_AsSqlType":
         if not isinstance(self.lhs, Col):
             raise FieldError(f"{self.lhs!r} cannot be searched through an encrypted search index.")
-        index = self.lhs.output_field._search_index()
+        index = self._index()
         return compiler.compile(index.get_col(self.lhs.alias))
 
-    def _digests(self, texts) -> list[str]:
-        context = self.lhs.output_field._search_index().search_context
+    def _index(self) -> EncryptedSearchIndex:
+        """Return the source field's index; the lookup is only used when there is one."""
+        output_field: EncryptedMixin = self.lhs.output_field
+        return cast(EncryptedSearchIndex, output_field._search_index())
+
+    def _digests(self, texts: Iterable[str]) -> list[str]:
+        context = self._index().search_context
         return [digest for text in texts for digest in _search_digests(text, context)]
 
-    def _match_sql(self, compiler, connection, texts) -> tuple[str, list]:
+    def _match_sql(
+        self, compiler: "SQLCompiler", connection: BaseDatabaseWrapper, texts: Iterable[str]
+    ) -> "_AsSqlType":
         lhs_sql, lhs_params = self._index_sql(compiler, connection)
         digests = self._digests(texts)
         if len(digests) == 1:
-            return f"{lhs_sql} = %s", [*lhs_params, *digests]
-        return f"{lhs_sql} IN ({', '.join(['%s'] * len(digests))})", [*lhs_params, *digests]
+            return f"{lhs_sql} = %s", (*lhs_params, *digests)
+        return f"{lhs_sql} IN ({', '.join(['%s'] * len(digests))})", (*lhs_params, *digests)
 
 
 class _SearchExact(_SearchLookupMixin, Exact):
-    def get_prep_lookup(self):
+    def get_prep_lookup(self) -> Any:
         # None is kept, so Django turns exact=None into isnull on the source column.
         return self._search_text(self.rhs)
 
-    def as_sql(self, compiler, connection):
+    def as_sql(self, compiler: "SQLCompiler", connection: BaseDatabaseWrapper) -> "_AsSqlType":
         return self._match_sql(compiler, connection, [self.rhs])
 
 
 class _SearchIn(_SearchLookupMixin, In):
-    def get_prep_lookup(self):
+    def get_prep_lookup(self) -> Any:
         if hasattr(self.rhs, "resolve_expression"):
             raise FieldError(
                 f"{self.lhs.output_field} is encrypted and can only be compared with a list of Python values."
@@ -800,7 +834,7 @@ class _SearchIn(_SearchLookupMixin, In):
         texts.discard(None)
         return tuple(sorted(texts))
 
-    def as_sql(self, compiler, connection):
+    def as_sql(self, compiler: "SQLCompiler", connection: BaseDatabaseWrapper) -> "_AsSqlType":
         if not self.rhs:
             raise EmptyResultSet
         return self._match_sql(compiler, connection, self.rhs)
