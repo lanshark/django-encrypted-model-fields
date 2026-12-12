@@ -1,13 +1,14 @@
 ---
 name: encrypted-fields
-description: Use when changing encrypted model field behavior, key handling (FIELD_ENCRYPTION_KEY), decryption, lookups, system checks, or their tests in django-encrypted-model-fields.
+description: Use when changing encrypted model field behavior, key handling (FIELD_ENCRYPTION_KEY, FIELD_ENCRYPTION_SEARCH_KEY), decryption, lookups, search indexes, system checks, or their tests in django-encrypted-model-fields.
 ---
 
 # Encrypted Fields Skill
 
 Use this skill when changing `features/encrypted-fields/` requirements or implementation
 code for Encrypted Fields: `encrypted_model_fields/fields.py`, the
-`generate_encryption_key` and `rotate_encryption_keys` management commands,
+`generate_encryption_key`, `rotate_encryption_keys`, and `rebuild_search_indexes`
+management commands,
 `testapp/`, and the README sections on usage and keys.
 
 ## Before Editing Code
@@ -35,12 +36,24 @@ code for Encrypted Fields: `encrypted_model_fields/fields.py`, the
   models in it, and keep writes conditional on the token that was read.
 - Expressions saved to encrypted fields must yield encrypted values (ADR 0005); when
   adding support for a new expression, add it to `_yields_encrypted` with a test.
+- Search indexes (ADR 0007): the digest is always of `_search_text()`, the same text
+  that is encrypted, for saved values, lookup values, and `rebuild_search_indexes`;
+  a change to a field's stored text must change all three together (and invalidates
+  existing digests, so it needs a rebuild note). Never add an unkeyed hash or reuse
+  `FIELD_ENCRYPTION_KEY` for digests. Keep `_SearchIndexDescriptor` a data
+  descriptor and keep `EncryptedSearchIndex.pre_save` overridden (it makes
+  `update_or_create()` save the index).
 - Behavior that users can observe (errors, settings, lookups) must also be documented
   in the README.
 
 ## Validation
 
 - Run the smallest useful validation for the change (see `docs/ai/workflow.md`).
+- Before pushing, also run the oldest supported versions, which CI tests:
+  `uv run --isolated --python 3.10 --with "django>=5.2,<5.3" pytest` and
+  `uv run --isolated --python 3.10 --resolution lowest-direct pytest`. Avoid
+  `datetime.UTC` and other Python 3.11+ names, and check Django behavior that
+  changed after 5.2.
 - Record validation results in `history.md`.
 - If validation cannot be run, document the reason.
 

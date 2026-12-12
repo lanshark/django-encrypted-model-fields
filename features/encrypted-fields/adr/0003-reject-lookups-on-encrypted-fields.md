@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted
+Accepted. Amended by ADR 0007 (2026-12-11): on a field that has an
+`EncryptedSearchIndex`, `exact` and `in` compare digests on the index column.
 
 ## Date
 

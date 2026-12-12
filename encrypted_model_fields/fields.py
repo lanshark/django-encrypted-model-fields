@@ -1,4 +1,7 @@
 import base64
+import datetime
+import hashlib
+import hmac
 import itertools
 import json
 
@@ -6,12 +9,21 @@ import cryptography.fernet
 import django.db.models
 from django.conf import settings
 from django.core import checks, validators
-from django.core.exceptions import FieldDoesNotExist, FieldError, ImproperlyConfigured
+from django.core.exceptions import (
+    EmptyResultSet,
+    FieldDoesNotExist,
+    FieldError,
+    ImproperlyConfigured,
+    ValidationError,
+)
 from django.core.signals import setting_changed
 from django.db.backends.base.operations import BaseDatabaseOperations
 from django.db.backends.utils import format_number
 from django.db.models.expressions import Case, Col, F, Value, When
 from django.db.models.functions import Cast
+from django.db.models.lookups import Exact, In
+from django.db.models.query_utils import DeferredAttribute
+from django.db.models.signals import class_prepared
 from django.dispatch import receiver
 from django.utils import timezone
 from django.utils.functional import cached_property
@@ -34,6 +46,7 @@ __all__ = [
     "EncryptedPositiveBigIntegerField",
     "EncryptedPositiveIntegerField",
     "EncryptedPositiveSmallIntegerField",
+    "EncryptedSearchIndex",
     "EncryptedSmallIntegerField",
     "EncryptedTextField",
     "EncryptedTimeField",
@@ -115,6 +128,76 @@ def decrypt_str(t):
     return _get_cached_crypter().decrypt(t.encode("utf-8")).decode("utf-8")
 
 
+# Search keys and digests for exact-match search indexes. See
+# features/encrypted-fields/adr/0007-exact-match-search-index.md.
+_SEARCH_KEY_SETTING = "FIELD_ENCRYPTION_SEARCH_KEY"
+_SEARCH_KEY_MIN_BYTES = 32
+_SEARCH_CONTEXT_PREFIX = b"encrypted_model_fields.search:"
+
+_search_keys: list[bytes] | None = None
+_search_subkeys_by_context: dict[str, list[bytes]] = {}
+
+
+def _parse_search_key(key: str | bytes, position: int) -> bytes:
+    """Decode one configured search key; the key itself never appears in errors."""
+    try:
+        if isinstance(key, str):
+            key = key.encode("ascii")
+        raw = base64.b64decode(key, altchars=b"-_", validate=True)
+    except (TypeError, ValueError) as e:
+        raise ImproperlyConfigured(f"{_SEARCH_KEY_SETTING} key {position + 1} is not valid urlsafe base64.") from e
+    if len(raw) < _SEARCH_KEY_MIN_BYTES:
+        raise ImproperlyConfigured(
+            f"{_SEARCH_KEY_SETTING} key {position + 1} is too short: it must decode to at least "
+            f"{_SEARCH_KEY_MIN_BYTES} bytes. Generate one with 'manage.py generate_encryption_key --search'."
+        )
+    return raw
+
+
+def _get_search_keys() -> list[bytes]:
+    """Return the configured search keys, first key first, reading the setting on first use."""
+    global _search_keys
+    if _search_keys is None:
+        configured = getattr(settings, _SEARCH_KEY_SETTING, None)
+        if not configured:
+            raise ImproperlyConfigured(
+                f"{_SEARCH_KEY_SETTING} must be defined in settings to use encrypted search indexes."
+            )
+        values = list(configured) if isinstance(configured, (list, tuple)) else [configured]
+        _search_keys = [_parse_search_key(value, position) for position, value in enumerate(values)]
+    return _search_keys
+
+
+def _search_subkeys(context: str) -> list[bytes]:
+    """Return one subkey per search key for an index context, first key first."""
+    subkeys = _search_subkeys_by_context.get(context)
+    if subkeys is None:
+        info = _SEARCH_CONTEXT_PREFIX + context.encode("utf-8")
+        subkeys = [hmac.new(key, info, hashlib.sha256).digest() for key in _get_search_keys()]
+        _search_subkeys_by_context[context] = subkeys
+    return subkeys
+
+
+def _search_digest(text: str, context: str) -> str:
+    """Return the hex HMAC-SHA256 digest of text with the first search key, for saving."""
+    return hmac.new(_search_subkeys(context)[0], text.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def _search_digests(text: str, context: str) -> list[str]:
+    """Return the digest of text with every search key, first key first, for lookups."""
+    data = text.encode("utf-8")
+    return [hmac.new(subkey, data, hashlib.sha256).hexdigest() for subkey in _search_subkeys(context)]
+
+
+@receiver(setting_changed)
+def _reset_search_keys(*, setting: str, **kwargs) -> None:
+    """Drop the cached search keys and subkeys when FIELD_ENCRYPTION_SEARCH_KEY changes."""
+    global _search_keys
+    if setting == _SEARCH_KEY_SETTING:
+        _search_keys = None
+        _search_subkeys_by_context.clear()
+
+
 class DecryptionError(Exception):
     """A stored value could not be decrypted with any configured key.
 
@@ -151,6 +234,8 @@ def _allow_plaintext() -> bool:
 
 # Lookups that work on encrypted columns: NULL is stored as NULL, not encrypted.
 _ALLOWED_LOOKUPS = frozenset({"isnull"})
+# Lookups that also work on a field with an EncryptedSearchIndex (ADR 0007).
+_SEARCH_LOOKUPS = frozenset({"exact", "in"})
 
 
 def _output_field(expression):
@@ -162,13 +247,32 @@ def _output_field(expression):
 
 
 class EncryptedMixin:
+    # Whether an EncryptedSearchIndex may use this field as its source (ADR 0007).
+    _search_supported = True
+
     def get_lookup(self, lookup_name):
-        if lookup_name not in _ALLOWED_LOOKUPS:
-            raise FieldError(
-                f"{self} is encrypted and cannot be queried with '{lookup_name}'. Encrypted values are "
-                "randomized, so only the 'isnull' lookup is supported."
-            )
-        return super().get_lookup(lookup_name)
+        if lookup_name in _ALLOWED_LOOKUPS:
+            return super().get_lookup(lookup_name)
+        has_index = self._search_index() is not None
+        if has_index and lookup_name == "exact":
+            return _SearchExact
+        if has_index and lookup_name == "in":
+            return _SearchIn
+        supported = "'exact', 'in', and 'isnull' lookups are" if has_index else "'isnull' lookup is"
+        raise FieldError(
+            f"{self} is encrypted and cannot be queried with '{lookup_name}'. Encrypted values are "
+            f"randomized, so only the {supported} supported."
+        )
+
+    def _search_index(self) -> "EncryptedSearchIndex | None":
+        """Return the EncryptedSearchIndex whose source is this field, if any."""
+        model = getattr(self, "model", None)
+        if model is None:
+            return None
+        for field in model._meta.fields:
+            if isinstance(field, EncryptedSearchIndex) and field.source == self.name:
+                return field
+        return None
 
     def get_transform(self, lookup_name):
         raise FieldError(f"{self} is encrypted and does not support the '{lookup_name}' transform.")
@@ -192,7 +296,7 @@ class EncryptedMixin:
             warnings.append(
                 checks.Warning(
                     "unique=True has no effect on an encrypted field, and uniqueness validation will fail.",
-                    hint=hint,
+                    hint=f"{hint} To make values unique, add an EncryptedSearchIndex(source=...) with unique=True.",
                     obj=self,
                     id="encrypted_model_fields.W001",
                 )
@@ -288,6 +392,17 @@ class EncryptedMixin:
         """Convert a prepared, non-None Python value to the text that is encrypted."""
         return str(value)
 
+    def _search_text(self, value) -> str | None:
+        """Return the text a search index hashes for value, or None for NULL.
+
+        It is the text that is encrypted, so saved and searched values match. See
+        features/encrypted-fields/adr/0007-exact-match-search-index.md.
+        """
+        value = self.get_prep_value(self.to_python(value))
+        if value is None:
+            return None
+        return self._to_db_plaintext(value)
+
     def get_db_prep_value(self, value, connection, prepared=False):
         # The stored form is always the encrypted token. Django 5.2.0 compiles the
         # Value()s inside bulk_update()'s CASE with get_db_prep_value instead of
@@ -324,6 +439,15 @@ class EncryptedDateTimeField(EncryptedMixin, django.db.models.DateTimeField):
         # adapted value (SQLite and MySQL drop the offset). See ADR 0002.
         return value.isoformat()
 
+    def _search_text(self, value) -> str | None:
+        # The same moment gives the same digest whatever its offset (ADR 0007).
+        value = self.get_prep_value(self.to_python(value))
+        if value is None:
+            return None
+        if timezone.is_aware(value):
+            value = value.astimezone(datetime.timezone.utc)
+        return self._to_db_plaintext(value)
+
     def _from_db_plaintext(self, value, connection):
         # Rows written before 0.7.0 on SQLite and MySQL have no offset and are in the
         # connection's time zone, which is how Django itself reads these backends.
@@ -348,6 +472,9 @@ class EncryptedEmailField(EncryptedMixin, django.db.models.EmailField):
 
 
 class EncryptedBooleanField(EncryptedMixin, django.db.models.BooleanField):
+    # Two values: a digest would reveal the value (ADR 0007).
+    _search_supported = False
+
     def _to_db_plaintext(self, value) -> str:
         return "1" if value else "0"
 
@@ -400,6 +527,9 @@ class EncryptedDecimalField(EncryptedMixin, django.db.models.DecimalField):
 
 
 class EncryptedFloatField(EncryptedMixin, django.db.models.FloatField):
+    # Float equality is unreliable (ADR 0007).
+    _search_supported = False
+
     pass
 
 
@@ -416,6 +546,9 @@ class EncryptedTimeField(EncryptedMixin, django.db.models.TimeField):
 
 
 class EncryptedJSONField(EncryptedMixin, django.db.models.JSONField):
+    # JSON has no single canonical text to hash (ADR 0007).
+    _search_supported = False
+
     # Stored as JSON text with the field's encoder and decoder, not the backend's
     # JSON adaptation. See features/encrypted-fields/adr/0004-store-decimal-and-json-values.md.
     def _to_db_plaintext(self, value) -> str:
@@ -427,3 +560,205 @@ class EncryptedJSONField(EncryptedMixin, django.db.models.JSONField):
     def _check_supported(self, databases):
         # The column is text, so the database does not need JSON support.
         return []
+
+
+class _SearchIndexDescriptor(DeferredAttribute):
+    """Read the index value from the source field, so it is never out of date.
+
+    Values assigned (from the database or the constructor) are kept in the instance
+    dict, so Django does not treat the field as deferred, but they are not returned.
+    """
+
+    def __get__(self, instance, cls=None):
+        if instance is None:
+            return self
+        return self.field._digest_for(instance)
+
+    def __set__(self, instance, value):
+        # Defining __set__ makes this a data descriptor, so __get__ is used even though
+        # the instance dict holds a value.
+        instance.__dict__[self.field.attname] = value
+
+
+class EncryptedSearchIndex(django.db.models.CharField):
+    """A blind index that makes exact-match lookups on an encrypted field possible.
+
+    Stores the hex HMAC-SHA256 digest of the source field's value, keyed by
+    FIELD_ENCRYPTION_SEARCH_KEY. See features/encrypted-fields/adr/0007-exact-match-search-index.md.
+
+    Args:
+        source: The name of the encrypted field on the same model.
+        context: Text that selects this index's subkey. Defaults to
+            "<app_label>.<model_name>.<source>"; set it to keep digests valid when the
+            model or field is renamed.
+        null: Whether the column allows NULL. Defaults to the source field's null.
+    """
+
+    descriptor_class = _SearchIndexDescriptor
+    _DEFAULTS = {"max_length": 64, "db_index": True, "editable": False, "blank": True}
+
+    def __init__(self, *args, source: str, context: str | None = None, null: bool | None = None, **kwargs):
+        self.source = source
+        self.context = context
+        self._null_from_source = null is None
+        for key, default in self._DEFAULTS.items():
+            kwargs.setdefault(key, default)
+        super().__init__(*args, null=bool(null), **kwargs)
+
+    def contribute_to_class(self, cls, name, *args, **kwargs):
+        super().contribute_to_class(cls, name, *args, **kwargs)
+        if self._null_from_source:
+            # The source may be declared after the index, so also copy once the whole
+            # model is prepared.
+            self._copy_null_from_source(cls)
+            class_prepared.connect(self._copy_null_from_source, sender=cls)
+
+    def _copy_null_from_source(self, sender, **kwargs) -> None:
+        source = self._source_field()
+        if source is not None:
+            self.null = source.null
+
+    def _source_field(self) -> django.db.models.Field | None:
+        try:
+            return self.model._meta.get_field(self.source)
+        except FieldDoesNotExist:
+            return None
+
+    @property
+    def search_context(self) -> str:
+        """The text that selects this index's subkey."""
+        if self.context is not None:
+            return self.context
+        return f"{self.model._meta.label_lower}.{self.source}"
+
+    def pre_save(self, model_instance, add):
+        # Overriding pre_save also makes update_or_create() add this field to the
+        # update_fields it saves, so the index follows a changed source.
+        return getattr(model_instance, self.attname)
+
+    def _digest_for(self, instance) -> str | None:
+        source = self._source_field()
+        if not isinstance(source, EncryptedMixin):
+            return None  # Reported by the E001 check.
+        try:
+            text = source._search_text(getattr(instance, source.attname))
+        except (ValidationError, TypeError, ValueError):
+            # An invalid source value: the source field reports it on validation or save.
+            return None
+        if text is None:
+            return None
+        return _search_digest(text, self.search_context)
+
+    def deconstruct(self):
+        name, path, args, kwargs = super().deconstruct()
+        kwargs["source"] = self.source
+        if self.context is not None:
+            kwargs["context"] = self.context
+        # null is written explicitly, as resolved from the source, so migrations show it
+        # and change when the source's null changes.
+        kwargs["null"] = self.null
+        # Leave out this field's own defaults; write any other value, even one that
+        # equals Field's default (which Field.deconstruct leaves out).
+        for key, default in self._DEFAULTS.items():
+            value = getattr(self, key)
+            if value == default:
+                kwargs.pop(key, None)
+            else:
+                kwargs[key] = value
+        return name, path, args, kwargs
+
+    def check(self, **kwargs):
+        return [*super().check(**kwargs), *self._check_search_index()]
+
+    def _check_search_index(self) -> list[checks.CheckMessage]:
+        source = self._source_field()
+        if source is None or not isinstance(source, EncryptedMixin):
+            return [
+                checks.Error(
+                    f"EncryptedSearchIndex source '{self.source}' is not an encrypted field on "
+                    f"{self.model._meta.label}.",
+                    obj=self,
+                    id="encrypted_model_fields.E001",
+                )
+            ]
+        errors = []
+        if not source._search_supported:
+            errors.append(
+                checks.Error(
+                    f"{type(source).__name__} cannot have an EncryptedSearchIndex.",
+                    hint="Boolean, Float, and JSON fields have too few values or no exact text to compare.",
+                    obj=self,
+                    id="encrypted_model_fields.E002",
+                )
+            )
+        try:
+            _get_search_keys()
+        except ImproperlyConfigured as e:
+            errors.append(
+                checks.Error(
+                    str(e),
+                    hint="Generate a key with 'manage.py generate_encryption_key --search'.",
+                    obj=self,
+                    id="encrypted_model_fields.E003",
+                )
+            )
+        return errors
+
+
+class _SearchLookupMixin:
+    """Compare digests on the source field's search index instead of the encrypted column.
+
+    The value is prepared as a saved value would be when the lookup is built, so an
+    invalid value raises then, as it would for the unencrypted field. Digests are
+    computed when the query is compiled, with every configured search key.
+    """
+
+    def _search_text(self, value) -> str | None:
+        if hasattr(value, "resolve_expression"):
+            raise FieldError(
+                f"{self.lhs.output_field} is encrypted and can only be compared with Python values, not {value!r}."
+            )
+        return self.lhs.output_field._search_text(value)
+
+    def _index_sql(self, compiler, connection) -> tuple[str, list]:
+        if not isinstance(self.lhs, Col):
+            raise FieldError(f"{self.lhs!r} cannot be searched through an encrypted search index.")
+        index = self.lhs.output_field._search_index()
+        return compiler.compile(index.get_col(self.lhs.alias))
+
+    def _digests(self, texts) -> list[str]:
+        context = self.lhs.output_field._search_index().search_context
+        return [digest for text in texts for digest in _search_digests(text, context)]
+
+    def _match_sql(self, compiler, connection, texts) -> tuple[str, list]:
+        lhs_sql, lhs_params = self._index_sql(compiler, connection)
+        digests = self._digests(texts)
+        if len(digests) == 1:
+            return f"{lhs_sql} = %s", [*lhs_params, *digests]
+        return f"{lhs_sql} IN ({', '.join(['%s'] * len(digests))})", [*lhs_params, *digests]
+
+
+class _SearchExact(_SearchLookupMixin, Exact):
+    def get_prep_lookup(self):
+        # None is kept, so Django turns exact=None into isnull on the source column.
+        return self._search_text(self.rhs)
+
+    def as_sql(self, compiler, connection):
+        return self._match_sql(compiler, connection, [self.rhs])
+
+
+class _SearchIn(_SearchLookupMixin, In):
+    def get_prep_lookup(self):
+        if hasattr(self.rhs, "resolve_expression"):
+            raise FieldError(
+                f"{self.lhs.output_field} is encrypted and can only be compared with a list of Python values."
+            )
+        # None never matches in SQL IN, so it is dropped, as Django does.
+        texts = {self._search_text(value) for value in self.rhs if value is not None}
+        texts.discard(None)
+        return tuple(sorted(texts))
+
+    def as_sql(self, compiler, connection):
+        if not self.rhs:
+            raise EmptyResultSet
+        return self._match_sql(compiler, connection, self.rhs)

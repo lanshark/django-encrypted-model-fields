@@ -996,6 +996,281 @@ Verification:
 
 - Documentation only; `uv run pre-commit run --all-files` passes.
 
+### 2026-12-11 - Exact-match search: ADR 0007 accepted; step 1 plan
+
+Prompt:
+
+> Accept, plan step 1
+
+Implementation summary:
+
+- `adr/0007-exact-match-search-index.md` Status: Accepted (2026-12-11).
+  `adr/0003-reject-lookups-on-encrypted-fields.md` Status notes the exception ADR 0007
+  adds (the ADR text is unchanged). `docs/architecture.md` Decided Changes and
+  `docs/vision.md` Future roadmap record the decision for 1.1.0; the `feature.md`
+  constraint no longer says "Proposed".
+- Step 1 (search key and digest functions) is planned and awaiting approval; no code
+  yet.
+
+Verification:
+
+- Documentation only; `uv run pre-commit run --all-files` passes.
+
+### 2026-12-11 - Exact-match search: step 1 (search key and digests)
+
+Prompt:
+
+> Commit, start step 1
+
+Intent:
+
+- Add the internal search key handling and digest functions from ADR 0007, and a
+  `generate_encryption_key --search` option. No user-visible field yet.
+
+Implementation summary:
+
+- `encrypted_model_fields/fields.py` (internal names): `_get_search_keys()` reads
+  `FIELD_ENCRYPTION_SEARCH_KEY` (a string or bytes, or a list or tuple of them), each
+  strict base64 with `-_` that decodes to at least 32 bytes; a missing, empty,
+  malformed, or short setting raises `ImproperlyConfigured` naming the key's position,
+  never the key. `_search_subkeys(context)` derives
+  `HMAC-SHA256(key, "encrypted_model_fields.search:" + context)` per key, cached per
+  context. `_search_digest()` (first key) and `_search_digests()` (every key, first
+  first) return hex HMAC-SHA256 digests. A `setting_changed` receiver,
+  `_reset_search_keys`, clears both caches.
+- `generate_encryption_key --search` prints 32 random bytes as urlsafe base64; the
+  default output (a Fernet key) is unchanged.
+- `testapp/test_search_keys.py` (new, 20 tests): key parsing and errors, cache reset,
+  independence from `FIELD_ENCRYPTION_KEY`, a known-answer test computed with `hmac`
+  in the test, context/text/Unicode cases, `_search_digests` order, and the command.
+- `feature.md`: the key requirement notes that parsing and digests are in place
+  (still "(Planned)" until the index field lands).
+
+Verification:
+
+- `uv run pytest`: 131 passed (SQLite). The step adds no database code.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
+### 2026-12-12 - Exact-match search: step 2 (index field and checks)
+
+Prompt:
+
+> Commit, start step 2
+
+Intent:
+
+- Add `EncryptedSearchIndex` with its computed value and the system checks from
+  ADR 0007. Lookups through the source field come in step 3.
+
+Implementation summary:
+
+- `encrypted_model_fields/fields.py`:
+  - `EncryptedMixin._search_text(value)`: `to_python()`, `get_prep_value()`,
+    `_to_db_plaintext()`, or None. `EncryptedDateTimeField` converts aware values to
+    UTC first. `_search_supported` is False on Boolean, Float, and JSON fields.
+  - `EncryptedSearchIndex(source, context=None, null=None)`, a `CharField` with
+    defaults `max_length=64`, `db_index=True`, `editable=False`, `blank=True`. `null`
+    defaults to the source's, copied when the field is added and again on
+    `class_prepared` (the index may be declared before its source). `search_context`
+    is `context` or `"<app_label>.<model_name>.<source>"`. `deconstruct()` always
+    writes `null` and leaves out only this field's own defaults. Added to `__all__`.
+  - `_SearchIndexDescriptor` (a `DeferredAttribute` with `__set__`, so it is a data
+    descriptor) returns the digest of the source's current value with the first key.
+    Assigned values are kept in the instance dict (so the field is not treated as
+    deferred) but never returned. An invalid source value gives None; the source
+    field reports the error.
+  - Checks: `E001` source missing or not encrypted, `E002` unsupported source type,
+    `E003` missing or invalid search key. The W001 hint suggests an index with
+    `unique=True`.
+- `testapp`: `FIELD_ENCRYPTION_SEARCH_KEY` (test-only key) in settings;
+  `SearchModel` with seven indexes (one declared before its source, one with a fixed
+  context, one unique); migration `0006_search_model`.
+- Tests: `testapp/test_search_index.py` (new, 30 tests): defaults, null copying,
+  contexts, `deconstruct()` round trips, migrations up to date, computed values,
+  preparation (`"30"`, Decimal rounding, date and UUID strings, the same moment in
+  three time zones, naive datetimes), ignored assignment, invalid source values,
+  missing key, stored digests after `save()`/`bulk_create()`/fixture round trip,
+  loaded instances not deferred, unique validation and constraint (several NULLs
+  allowed), `rotate_encryption_keys` leaving indexes alone, and each check.
+  `test_public_api.py` lists the new public name; the "setting not defined" test in
+  `test_search_keys.py` is removed (testapp now defines the key; `None` covers the
+  same path).
+- Found while testing: `DeferredAttribute` is a non-data descriptor, so the instance
+  dict shadowed the computed value until `__set__` was added.
+
+Verification:
+
+- `uv run pytest`: 160 passed on SQLite, on PostgreSQL 18 (podman, port 15418), and
+  on MySQL 8.4 (python:3.14 container with `--group mysql`). Containers stopped
+  afterwards.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
+### 2026-12-12 - Exact-match search: step 3 (exact and in lookups)
+
+Prompt:
+
+> Commit, start step 3
+
+Intent:
+
+- Make `exact` and `in` on a field with an `EncryptedSearchIndex` compare digests on
+  the index column (ADR 0007); other lookups keep raising `FieldError`.
+
+Implementation summary:
+
+- `encrypted_model_fields/fields.py`:
+  - `EncryptedMixin.get_lookup()` returns `_SearchExact` or `_SearchIn` for `exact`
+    and `in` when `_search_index()` finds an `EncryptedSearchIndex` whose source is the
+    field; the `FieldError` for other lookups says which lookups the field supports.
+  - `_SearchExact` and `_SearchIn` prepare the value with the source field's
+    `_search_text()` when the lookup is built (so invalid values raise then), and
+    compile to `index = %s` or `index IN (...)` with one digest per value and search
+    key. `exact=None` keeps Django's conversion to `IS NULL` on the source column;
+    `None` in an `in` list is dropped; an empty list matches nothing. Expressions,
+    `F()`, and subqueries as values raise `FieldError`.
+  - `EncryptedSearchIndex.pre_save()` is overridden (returning the computed value).
+    Django's `update_or_create()` adds fields that override `pre_save` to the
+    `update_fields` it saves, so the index follows the changed source; without it the
+    test caught a stale index.
+- `testapp/test_search_lookups.py` (new, 23 tests): exact matches and misses, the SQL
+  uses the index column, the fixed context, `exact=None`, `exclude()` keeping NULL
+  rows, `Q` objects, `get_or_create()`/`update_or_create()`, searching after the
+  source changes, `in` (several values, `None`, empty), lookup values prepared like
+  saved values (integer string, Decimal rounding, another time zone, date and UUID
+  strings), invalid values, key rotation (`[B, A]` finds rows indexed with `A`; `[B]`
+  alone does not), unsupported lookups and expressions, fields without an index
+  unchanged, querying the index column with a digest, and admin search with
+  `search_fields = ["email__exact", "number__exact"]` (`"=email"` raises).
+
+Verification:
+
+- `uv run pytest`: 183 passed on SQLite, PostgreSQL 18, and MySQL 8.4 (podman;
+  containers stopped afterwards).
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
+### 2026-12-12 - Exact-match search: step 4 (rebuild_search_indexes)
+
+Prompt:
+
+> Commit, start step 4
+
+Intent:
+
+- Add `manage.py rebuild_search_indexes` (ADR 0007): fill in or recompute digests from
+  the stored tokens with conditional updates, like `rotate_encryption_keys`.
+
+Implementation summary:
+
+- `encrypted_model_fields/management/commands/rebuild_search_indexes.py` (new):
+  - Labels `app_label[.ModelName[.field]]`, where the field is an index or its
+    source; an unknown label, or a field that is neither, is a `CommandError`. Each
+    model's own (local concrete) indexes are processed; proxy, unmanaged, and
+    unrouted models are skipped, as are models with an encrypted primary key.
+  - In keyset batches by primary key, it reads each source's stored token
+    (`ExpressionWrapper(F(source), output_field=TextField())`) and the stored digest
+    (`values_list`, which does not use the computed value). It decrypts the token
+    (plaintext allowed by the same rule as loading), converts it with the source's
+    `_from_db_plaintext()` and `_search_text()`, and computes the digest with the
+    first search key and the index's current context.
+  - A different digest is written with `UPDATE ... SET index = new WHERE pk = %s AND
+    index = old [AND source = token]` (`IS NULL` for NULLs; the token condition when
+    the source is in the same table, which catches `QuerySet.update()` of the
+    source). A row that changed is counted as changed during the run.
+  - Undecryptable sources are listed by primary key on stderr (at most 20 per index),
+    left unchanged, and make the command exit with an error. Options: `--batch-size`,
+    `--database`, `--dry-run`. Missing keys are a `CommandError`. Output per index and
+    in total: updated (or would be updated), already current, changed during the run,
+    undecryptable.
+- `testapp/test_rebuild_command.py` (new, 16 tests): rows saved normally are current
+  for every source type (so the command's digests match the field's), missing and
+  wrong digests are recomputed, a second run updates nothing, a new search key, a
+  changed context, an index left stale by `update()` (found by `--dry-run`, then
+  repaired), a NULL source clearing a digest, batches, a row changed during the run,
+  undecryptable sources, plaintext sources, other models untouched, labels, options,
+  a missing key, and `--verbosity 0`.
+
+Verification:
+
+- `uv run pytest`: 199 passed on SQLite, PostgreSQL 18, and MySQL 8.4 (podman;
+  containers stopped afterwards).
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
+### 2026-12-12 - Exact-match search: step 5 (documentation)
+
+Prompt:
+
+> Commit, start step 5
+
+Intent:
+
+- Document exact-match search for users (README, CHANGELOG), list the new public names,
+  and make the `feature.md` requirements current.
+
+Implementation summary:
+
+- README: `generate_encryption_key --search`; the querying section points to a new
+  "Searching for an exact value" section (setup in three steps, supported lookups and
+  preparation, admin `search_fields`, field defaults and unsupported types, writes
+  that leave the index stale and `rebuild_search_indexes --dry-run`, changing the
+  search key, contexts and renames, what an index reveals, checks E001–E003); the
+  W001 paragraph suggests a unique index; "Public API and Stability" lists the new
+  setting, check IDs, command, search rules, and that index values keep matching
+  with the same key and context (all "from 1.1.0").
+- CHANGELOG: "Unreleased (1.1.0) - Exact-match search" entry.
+- `feature.md`: Status mentions 1.1.0 (unreleased); the search requirements and
+  acceptance criteria are no longer "(Planned)"; the step-progress note is removed;
+  the public API requirement lists the additions; the Queries bullet's
+  `filter(field=None)` sentence is back in place (step 3 had split it). `SKILL.md`:
+  search-index guidance. `docs/architecture.md`: Decided Changes entry marked done,
+  layout lists the new command, model, migration, and test files. `docs/vision.md`:
+  implemented, not yet released.
+
+Verification:
+
+- Documentation only; `uv run pytest` (199 passed) and
+  `uv run pre-commit run --all-files` pass.
+
+### 2026-12-12 - Exact-match search: CI fixes
+
+Prompt:
+
+> check CI on PR 20
+>
+> Fix both
+
+Intent:
+
+- Fix the two causes of the CI failures on PR #20 (11 of 20 checks; every Django 6.1
+  job passed): `datetime.UTC` in the new tests, and admin exact search on non-text
+  fields before Django 6.1.
+
+Implementation summary:
+
+- `datetime.UTC` (Python 3.11+) replaced with `datetime.timezone.utc` in
+  `test_search_index.py`, `test_search_lookups.py`, and `test_rebuild_command.py`;
+  it failed every Python 3.10 job. The package code already used
+  `datetime.timezone.utc`.
+- Admin search: in Django 5.2 and 6.0, `ModelAdmin.get_search_results()` turns
+  `"field__exact"` on a non-`CharField`/`TextField` field into a filter on
+  `Cast(field, CharField())`, which compares the encrypted text, does not reach the
+  field's lookups, and silently matches nothing. Django 6.1 uses the `exact` lookup.
+  The admin test is split: text fields on every version, non-text fields on 6.1+, and
+  a test recording that non-text fields find nothing before 6.1. README and
+  `feature.md` document the limitation and the workaround (override
+  `get_search_results()`).
+- Cause of the miss: steps 1–5 were tested locally only with Python 3.15 and Django
+  6.1. Before pushing a change that touches tests, also run Python 3.10 with Django
+  5.2 and `--resolution lowest-direct`.
+
+Verification:
+
+- SQLite: Python 3.10/Django 5.2, Python 3.12/Django 6.0, lowest supported versions
+  (Python 3.10, Django 5.2.0), and Python 3.15/Django 6.1: 200 passed, 1 skipped
+  each. With the fixes stashed, Python 3.10/Django 5.2 had 7 failures (reproduced).
+- PostgreSQL 14 (Python 3.10, Django 5.2) and MySQL 8.0 (python:3.10 container,
+  Django 5.2): 200 passed, 1 skipped (podman; containers stopped afterwards).
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

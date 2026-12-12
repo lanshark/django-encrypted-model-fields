@@ -28,6 +28,7 @@ PUBLIC = {
     "EncryptedPositiveBigIntegerField",
     "EncryptedPositiveIntegerField",
     "EncryptedPositiveSmallIntegerField",
+    "EncryptedSearchIndex",
     "EncryptedSmallIntegerField",
     "EncryptedTextField",
     "EncryptedTimeField",

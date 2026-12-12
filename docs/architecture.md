@@ -90,15 +90,18 @@ Fernet decrypt → wrapped field's `to_python` → Python value.
 ├── scripts/                 # new-feature.sh, link-agent-docs.sh
 ├── encrypted_model_fields/  # the distributed package
 │   ├── __init__.py          # __version__, read from installed package metadata
-│   ├── fields.py            # key handling, EncryptedMixin, all field classes
-│   └── management/commands/ # generate_encryption_key.py, rotate_encryption_keys.py
+│   ├── fields.py            # key handling, EncryptedMixin, all field classes, search index
+│   └── management/commands/ # generate_encryption_key.py, rotate_encryption_keys.py,
+│                            # rebuild_search_indexes.py
 ├── testapp/                 # Django app used only by the test suite
-│   ├── models.py            # TestModel (one field of each type), InheritedModel
-│   ├── migrations/          # 0001_initial to 0005_inherited_model
+│   ├── models.py            # TestModel (one field of each type), InheritedModel, SearchModel
+│   ├── migrations/          # 0001_initial to 0006_search_model
 │   ├── settings.py          # test settings: DB_BACKEND (default SQLite), test key
 │   ├── test_key_settings.py # FIELD_ENCRYPTION_KEY parsing tests
 │   ├── test_*.py            # per-topic tests (queries, datetimes, expressions, ...)
 │   ├── test_rotate_command.py # rotate_encryption_keys tests
+│   ├── test_search_*.py     # search keys, EncryptedSearchIndex, and lookups
+│   ├── test_rebuild_command.py # rebuild_search_indexes tests
 │   ├── test_public_api.py   # the public names in fields.__all__
 │   └── tests.py             # round-trip, raw storage, rotation, validation tests
 ├── manage.py                # runs with DJANGO_SETTINGS_MODULE=testapp.settings
@@ -143,6 +146,13 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
   `connection.timezone` (UTC unless the database sets `TIME_ZONE`), which also corrects
   rows already written on SQLite and MySQL. New saves store an ISO 8601 string that
   includes the offset.
+- **Exact-match search** (done for 1.1.0, unreleased, 2026-12-12). An optional
+  `EncryptedSearchIndex(source=...)` field stores an HMAC-SHA256 "blind index" of an
+  encrypted field's prepared plaintext, keyed by a separate
+  `FIELD_ENCRYPTION_SEARCH_KEY` with a subkey per field. `exact` and `in` on the
+  source field compare digests on the index column; a `rebuild_search_indexes`
+  command fills in and recomputes digests. See
+  `features/encrypted-fields/adr/0007-exact-match-search-index.md`.
 - **Key rotation command** (done for 1.0.0, 2026-12-11). `rotate_encryption_keys` re-encrypts every
   encrypted field with the newest key via `MultiFernet.rotate()`, in batches, on the
   stored tokens, with conditional updates so concurrent writes are not lost. See

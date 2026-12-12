@@ -38,6 +38,8 @@ INSTALLED_APPS = [
 ]
 
 FIELD_ENCRYPTION_KEY = "6-QgONW6TUl5rt4Xq8u-wBwPcb15sIYS2CN6d69zueM="
+# A test-only key for search indexes (32 bytes; generate_encryption_key --search).
+FIELD_ENCRYPTION_SEARCH_KEY = "c2VhcmNoLWluZGV4LXRlc3Qta2V5LTAxMjM0NTY3ODk="
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
