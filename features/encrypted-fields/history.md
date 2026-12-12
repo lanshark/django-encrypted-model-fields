@@ -894,6 +894,36 @@ Verification:
 
 - Documentation only; `uv run pre-commit run --all-files` (after `git add -A`) passes.
 
+### 2026-12-11 - Public API documentation: plan and step 0
+
+Prompt:
+
+> Plan the API docs. (Plan approved with the recommended choices, "run all steps":
+> step 0 documents the decision, step 1 adds the README section, `__all__`, and a
+> test of the public names. Commit each step; do not push.)
+
+Intent:
+
+- Define and document the stable public API for 1.0.0 and the versioning policy
+  (`docs/vision.md` Release Path).
+
+Affected documents:
+
+- `docs/adr/0005-public-api-and-versioning.md` (new, project-wide)
+- `features/encrypted-fields/feature.md`, `docs/architecture.md`
+
+Implementation summary:
+
+- Step 0 (documentation only): project-wide ADR 0005 (public names, settings, check
+  IDs, commands, query and expression rules, stored format; compatibility helpers;
+  non-public mixins and underscore names; semantic versioning and the Python/Django
+  support policy); `feature.md` "Public API (Planned, 1.0.0)" requirements and an
+  acceptance criterion; `docs/architecture.md` Decided Changes entry.
+
+Verification:
+
+- Documentation only; `uv run pre-commit run --all-files` passes.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

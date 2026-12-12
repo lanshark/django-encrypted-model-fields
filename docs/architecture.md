@@ -146,6 +146,10 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
   encrypted field with the newest key via `MultiFernet.rotate()`, in batches, on the
   stored tokens, with conditional updates so concurrent writes are not lost. See
   `features/encrypted-fields/adr/0006-rotate-stored-tokens.md`.
+- **Public API and versioning** (1.0.0). The stable public API, compatibility
+  helpers, non-public internals, and the semantic versioning and Python/Django support
+  policy are defined in `docs/adr/0005-public-api-and-versioning.md` and documented in
+  the README; `fields.__all__` lists the public names.
 - **Expressions on encrypted fields** (done for 1.0.0, 2026-12-11). Saving expressions to encrypted fields
   allows only those that yield encrypted values (`Value`, `F()` to an encrypted field,
   and what `bulk_update()` builds); others raise `FieldError`. See

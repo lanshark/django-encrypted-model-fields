@@ -103,6 +103,23 @@ Key rotation command (1.0.0; see `adr/0006-rotate-stored-tokens.md`):
   stderr (at most 20 per field). Models whose primary key is encrypted are skipped
   with a message.
 
+Public API (Planned, 1.0.0; see `docs/adr/0005-public-api-and-versioning.md`):
+
+- (Planned) The public API is: the field classes in `encrypted_model_fields.fields`,
+  `DecryptionError`, `encrypt_str()`, `decrypt_str()`,
+  `encrypted_model_fields.__version__`, the settings `FIELD_ENCRYPTION_KEY` and
+  `FIELD_ENCRYPTION_ALLOW_PLAINTEXT`, the check IDs `W001`–`W003`, the management
+  commands (arguments, options, and exit status), the query and expression rules, and
+  the stored format (values written by any 1.x release are readable by every later
+  1.x release).
+- (Planned) `get_crypter()`, `parse_key()`, and `CRYPTER` keep working throughout 1.x
+  and are documented as kept for compatibility.
+- (Planned) `EncryptedMixin`, `EncryptedNumberMixin`, names starting with an
+  underscore, and the command classes are not public.
+- (Planned) `encrypted_model_fields.fields.__all__` lists the public and compatibility
+  names, and the README has a "Public API and Stability" section with the versioning
+  policy.
+
 Saving and loading:
 
 - Saving converts the value with the wrapped field's preparation, then `str()`, then
@@ -195,6 +212,9 @@ Queries:
   on SQLite, PostgreSQL, and MySQL.
 - (1.0.0) With `FIELD_ENCRYPTION_ALLOW_PLAINTEXT = True`, `rotate_encryption_keys`
   encrypts plaintext stored values, which then load without the setting.
+- (1.0.0) A test checks that every name in `encrypted_model_fields.fields.__all__`
+  exists, that `__all__` contains every field class, and that it does not contain
+  `EncryptedMixin`, `EncryptedNumberMixin`, or underscore names.
 
 ## Constraints
 
