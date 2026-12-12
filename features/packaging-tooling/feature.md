@@ -131,6 +131,23 @@ Repository and release tooling (1.0.0; issues #4–#6):
 - `CODE_OF_CONDUCT.md` is the Contributor Covenant 2.1, with the maintainer's email
   address as the enforcement contact.
 
+Type hints (1.1.0; see `docs/adr/0006-ship-type-hints.md`):
+
+- (Planned) The package ships `encrypted_model_fields/py.typed` (PEP 561) and the
+  `Typing :: Typed` classifier; the wheel contains `py.typed`.
+- (Planned) Every function and method in `encrypted_model_fields` is annotated, and
+  `mypy` with the `django-stubs` plugin passes in strict mode on the package. Tests
+  are not type checked, except `testapp/typing_checks.py`.
+- (Planned) `mypy` and `django-stubs` are in the `dev` dependency group only, and
+  mypy is configured in `pyproject.toml`. A local pre-commit hook runs
+  `uv run mypy`, so the CI lint job runs it too.
+- (Planned) `testapp/typing_checks.py` is checked by mypy and uses `assert_type()` to
+  pin what users see: field attributes load as their Python types (`str`, `bytes` for
+  `EncryptedBinaryField`, and so on), and the public functions' signatures.
+- (Planned) Mixins that are used only with Django classes (`EncryptedMixin`,
+  `MaskedFieldsAdminMixin`) get those classes as bases for type checkers only
+  (`if TYPE_CHECKING:`); runtime classes are unchanged.
+
 ## Acceptance Criteria
 
 - `uv build` succeeds and produces a wheel and sdist versioned from `pyproject.toml`.
@@ -166,6 +183,9 @@ Repository and release tooling (1.0.0; issues #4–#6):
   merged). Met: on 2026-12-11 the Community standards page ticks README, code of
   conduct, contributing guide, license, security policy, issue templates, and pull
   request template.
+
+- (Planned, 1.1.0) `uv run mypy` passes in strict mode; the pre-commit hook and the
+  CI lint job run it; the built wheel contains `py.typed`.
 
 ## Constraints
 

@@ -956,6 +956,31 @@ Verification:
   present.
 - Documentation only; `uv run pre-commit run --all-files` passes.
 
+### 2026-12-12 - Type hints and py.typed
+
+Prompt:
+
+> I changed my mind.  Stash all this prep work and start on the type modiications
+>
+> Approve, run all steps
+
+Intent:
+
+- The 1.1.0 release prep is stashed (`stash@{0}`, "1.1.0 release prep"); type hints
+  go into 1.1.0 first. Ship `py.typed`, annotate the whole package, check it with
+  mypy and django-stubs in strict mode through a local pre-commit hook (so CI's lint
+  job runs it), pin user-visible types with `assert_type()` checks, and record the
+  decision and versioning rule in `docs/adr/0006-ship-type-hints.md`. No runtime
+  behavior changes. Steps: docs and ADR; tooling and `fields.py`; `admin.py` and the
+  commands; `py.typed`, checks, and docs.
+
+Affected documents:
+
+- `docs/adr/0006-ship-type-hints.md`, `docs/adr/0005-public-api-and-versioning.md`
+  (status note), `features/packaging-tooling/feature.md`,
+  `features/encrypted-fields/history.md`, `features/admin-masking/history.md`,
+  `README.md`, `CHANGELOG.md`, `docs/architecture.md`
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.
