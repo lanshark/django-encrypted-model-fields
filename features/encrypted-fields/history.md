@@ -858,6 +858,42 @@ Verification:
 - PostgreSQL and MySQL: to be run by CI on the PR.
 - `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
 
+### 2026-12-11 - CHANGELOG note on data written with expressions
+
+Prompt:
+
+> Add the note. (The note proposed after PR #12's CI fix: that Django 5.2.0's
+> `bulk_update()` stored plaintext, and that `rotate_encryption_keys` with
+> `FIELD_ENCRYPTION_ALLOW_PLAINTEXT` would encrypt it.)
+
+Intent:
+
+- Tell users which data written by earlier releases is affected by the expression
+  bug fixed in PR #12.
+
+Implementation summary:
+
+- The proposed note was wrong. The Django 5.2.0 plaintext write happened only with the
+  unreleased intermediate fix (commit 2079a6b), which CI caught before merge; no
+  release wrote plaintext through `bulk_update()`.
+- Tested the 0.8.0 release (git worktree at tag `0.8.0`, SQLite, on Django 6.1 and
+  5.2.0): `bulk_update()` of char and boolean fields stored the encrypted text
+  `"CASE WHEN ..."`; of integer and date fields it raised `TypeError`;
+  `update(field=Value("v"))` stored `"Value('v')"`; `update(a=F("b"))` stored
+  `"Col(...)"`; `create()` and `save()` with `Value("x")` stored `"Value('x')"`.
+  0.6.5's `get_db_prep_save` also encrypts `str()` of the expression Django passes
+  through.
+- That contradicted two statements from PR #12: the CHANGELOG "Fixes" entry and ADR
+  0005's Context both said `create()` with `Value()` stored plaintext. The CHANGELOG
+  entry is rewritten with the tested behavior and a "Check your data" paragraph (the
+  original values cannot be recovered from the database; `rotate_encryption_keys`
+  does not help). ADR 0005 gets an appended "Correction" section instead of an edit,
+  since it is accepted; its Decision is unchanged.
+
+Verification:
+
+- Documentation only; `uv run pre-commit run --all-files` (after `git add -A`) passes.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

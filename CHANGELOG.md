@@ -2,13 +2,19 @@
 
 - Unreleased
   - Fixes:
-    - `bulk_update()`, and `update()` with `Value()` or `F()`, on an
-      encrypted field stored the encrypted text of the SQL expression
-      (such as `"CASE WHEN ..."`) instead of the value. They now store
-      the value, and `create()` with `Value()` encrypts it instead of
-      storing plaintext. Expressions the database would have to encrypt,
-      such as `Lower()` or `F()` to an unencrypted field, raise
-      `FieldError`.
+    - Saving an expression to an encrypted field stored the encrypted
+      text of the expression instead of the value: `bulk_update()`
+      stored `"CASE WHEN ..."`, `update()`, `create()`, or `save()` with
+      `Value("x")` stored `"Value('x')"`, and `update(a=F("b"))` stored
+      `"Col(...)"`. (In 0.8.0, `bulk_update()` of integer and date fields
+      raised `TypeError` instead.) These now store the value.
+      Expressions the database would have to encrypt, such as `Lower()`
+      or `F()` to an unencrypted field, raise `FieldError`.
+      **Check your data** if you used these with 0.8.0 or earlier: the
+      affected values load as that text (for example `"CASE WHEN ..."`
+      or `"Value('x')"`) or fail to load, and the original values can't
+      be recovered from the database. Write them again from another
+      source.
     - `EncryptedBooleanField` prepares values like `BooleanField` before
       saving, so an invalid value raises `ValidationError` on save instead
       of being stored and failing when loaded.
