@@ -1195,6 +1195,41 @@ Verification:
   containers stopped afterwards).
 - `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
 
+### 2026-12-12 - Exact-match search: step 5 (documentation)
+
+Prompt:
+
+> Commit, start step 5
+
+Intent:
+
+- Document exact-match search for users (README, CHANGELOG), list the new public names,
+  and make the `feature.md` requirements current.
+
+Implementation summary:
+
+- README: `generate_encryption_key --search`; the querying section points to a new
+  "Searching for an exact value" section (setup in three steps, supported lookups and
+  preparation, admin `search_fields`, field defaults and unsupported types, writes
+  that leave the index stale and `rebuild_search_indexes --dry-run`, changing the
+  search key, contexts and renames, what an index reveals, checks E001–E003); the
+  W001 paragraph suggests a unique index; "Public API and Stability" lists the new
+  setting, check IDs, command, search rules, and that index values keep matching
+  with the same key and context (all "from 1.1.0").
+- CHANGELOG: "Unreleased (1.1.0) - Exact-match search" entry.
+- `feature.md`: Status mentions 1.1.0 (unreleased); the search requirements and
+  acceptance criteria are no longer "(Planned)"; the step-progress note is removed;
+  the public API requirement lists the additions; the Queries bullet's
+  `filter(field=None)` sentence is back in place (step 3 had split it). `SKILL.md`:
+  search-index guidance. `docs/architecture.md`: Decided Changes entry marked done,
+  layout lists the new command, model, migration, and test files. `docs/vision.md`:
+  implemented, not yet released.
+
+Verification:
+
+- Documentation only; `uv run pytest` (199 passed) and
+  `uv run pre-commit run --all-files` pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

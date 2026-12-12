@@ -11,8 +11,9 @@ protected at rest while models are used like ordinary Django models.
 Implemented, including the Tier 1 changes for 0.7.0 (steps 5–8, 2026-12-10), for
 0.8.0 the PostgreSQL integer save fix and fixed integer ranges, and for 1.0.0 the seven
 new field types, the expression fixes, the `rotate_encryption_keys` command, and the
-public API (released in 1.0.0 on 2026-12-11; see `docs/vision.md`, Release Path). Requirements marked
-"(Planned)" describe behavior the code does not have yet.
+public API (released in 1.0.0 on 2026-12-11; see `docs/vision.md`, Release Path), and for
+1.1.0 (unreleased) exact-match search through `EncryptedSearchIndex` (2026-12-12).
+Requirements marked "(Planned)" describe behavior the code does not have yet.
 
 ## Requirements
 
@@ -108,11 +109,12 @@ Public API (1.0.0; see `docs/adr/0005-public-api-and-versioning.md`):
 
 - The public API is: the field classes in `encrypted_model_fields.fields`,
   `DecryptionError`, `encrypt_str()`, `decrypt_str()`,
-  `encrypted_model_fields.__version__`, the settings `FIELD_ENCRYPTION_KEY` and
-  `FIELD_ENCRYPTION_ALLOW_PLAINTEXT`, the check IDs `W001`–`W003`, the management
-  commands (arguments, options, and exit status), the query and expression rules, and
+  `encrypted_model_fields.__version__`, the settings `FIELD_ENCRYPTION_KEY`,
+  `FIELD_ENCRYPTION_ALLOW_PLAINTEXT`, and `FIELD_ENCRYPTION_SEARCH_KEY` (1.1.0), the
+  check IDs `W001`–`W003` and `E001`–`E003` (1.1.0), the management commands
+  (arguments, options, and exit status), the query, search, and expression rules, and
   the stored format (values written by any 1.x release are readable by every later
-  1.x release).
+  1.x release, and search index values keep matching with the same key and context).
 - `get_crypter()`, `parse_key()`, and `CRYPTER` keep working throughout 1.x
   and are documented as kept for compatibility.
 - `EncryptedMixin`, `EncryptedNumberMixin`, names starting with an
@@ -156,56 +158,53 @@ Queries:
 
 - Lookups and transforms other than `isnull` on an encrypted field raise
   `django.core.exceptions.FieldError` with a message explaining that encrypted values
-  cannot be queried. See ADR 0003. A field with an `EncryptedSearchIndex` also
-  supports `exact` and `in` (see Exact-match search, below). This includes `filter(field=None)`, because Django
-  looks up `exact` before converting it to `isnull`; use `field__isnull=True`.
+  cannot be queried. See ADR 0003. This includes `filter(field=None)`, because Django
+  looks up `exact` before converting it to `isnull`; use `field__isnull=True`. A field
+  with an `EncryptedSearchIndex` also supports `exact` (including `field=None`) and
+  `in` (see Exact-match search, below).
 - System checks warn when an encrypted field sets `unique=True`
   (`encrypted_model_fields.W001`), `db_index=True` (`W002`), or `primary_key=True`
   (`W003`; reported instead of W001 for primary keys).
 - Ordering by an encrypted field is not supported and is documented as such; it cannot
   be blocked through the lookup API.
 
-Exact-match search (Planned, 1.1.0; see `adr/0007-exact-match-search-index.md`):
+Exact-match search (1.1.0, unreleased; see `adr/0007-exact-match-search-index.md`):
 
-- (Planned) `EncryptedSearchIndex(source="<field>", context=None)` is an optional
+- `EncryptedSearchIndex(source="<field>", context=None)` is an optional
   field declared next to an encrypted field. It stores a 64-character hex
   HMAC-SHA256 digest of the source field's prepared plaintext. Defaults:
   `max_length=64`, `db_index=True`, `editable=False`, `null` from the source.
   `unique=True` gives a database constraint and uniqueness validation.
-- (Planned) The index value is computed from the source field whenever it is read,
+- The index value is computed from the source field whenever it is read,
   with the first search key, so validation, `save()`, `bulk_create()`, and
   `loaddata` use the current value. A NULL source gives a NULL digest.
-- (Planned) The digest is of the text that is encrypted (`to_python()`,
+- The digest is of the text that is encrypted (`to_python()`,
   `get_prep_value()`, `_to_db_plaintext()`); `EncryptedDateTimeField` values are
   converted to UTC first. Lookup values are prepared the same way.
-- (Planned) Supported sources: Char, Text, Email, URL, UUID, the integer fields,
+- Supported sources: Char, Text, Email, URL, UUID, the integer fields,
   Decimal, Date, DateTime, and Time. Boolean, Float, and JSON sources are a system
   check error.
-- (Planned) `FIELD_ENCRYPTION_SEARCH_KEY` is a urlsafe-base64 secret of at least 32
+- `FIELD_ENCRYPTION_SEARCH_KEY` is a urlsafe-base64 secret of at least 32
   bytes, or a list of them, separate from `FIELD_ENCRYPTION_KEY`. Each index uses the
   subkey `HMAC-SHA256(key, "encrypted_model_fields.search:" + context)`, where
   `context` defaults to `"<app_label>.<model_name>.<source>"`. New digests use the
   first key; lookups match any key. An index with no search key configured is a
-  system check error. `generate_encryption_key --search` prints a search key. (Key
-  parsing, subkeys, digests, and `--search` are implemented, step 1 of 1.1.0; the
-  index field, its computed value, and the checks E001–E003, step 2; `exact` and `in`
-  lookups, step 3; `rebuild_search_indexes`, step 4. README and CHANGELOG are not
-  yet updated.)
-- (Planned) On a source field with an index, `exact` and `in` compare digests on the
+  system check error. `generate_encryption_key --search` prints a search key.
+- On a source field with an index, `exact` and `in` compare digests on the
   index column; `filter(field=None)` is `IS NULL` on the source column. Other lookups
   and transforms, including `iexact`, still raise `FieldError`. Admin search uses
   `search_fields = ["field__exact"]`; the `"="` prefix (`iexact`) is not supported.
-- (Planned) `manage.py rebuild_search_indexes [app_label[.Model[.field]] ...]` fills
+- `manage.py rebuild_search_indexes [app_label[.Model[.field]] ...]` fills
   in or recomputes digests from stored tokens with conditional updates in batches,
   without `save()`. Options: `--batch-size`, `--database`, `--dry-run` (reports stale
   rows only).
-- (Planned) System check errors for an unsupported, missing, or non-encrypted source
+- System check errors for an unsupported, missing, or non-encrypted source
   and a missing or invalid search key. The W001 hint points to an index with
   `unique=True`.
-- (Planned) `get_or_create()` and `update_or_create()` work; `update_or_create()`
+- `get_or_create()` and `update_or_create()` work; `update_or_create()`
   includes the index in the fields it saves, because the index field overrides
   `pre_save()`.
-- (Planned) Writes that bypass `save()` leave the index stale and are documented:
+- Writes that bypass `save()` leave the index stale and are documented:
   `QuerySet.update()` of the source, `bulk_update()` and `save(update_fields=...)`
   without the index field, and raw SQL.
 
@@ -264,27 +263,27 @@ Exact-match search (Planned, 1.1.0; see `adr/0007-exact-match-search-index.md`):
   `EncryptedMixin`, `EncryptedNumberMixin`, `CRYPTER`, or underscore names, and that
   `from encrypted_model_fields.fields import *` works with no key configured.
 
-- (Planned, 1.1.0) With an index on `enc_char_field`, `filter(enc_char_field="x")`,
+- (1.1.0) With an index on `enc_char_field`, `filter(enc_char_field="x")`,
   `filter(enc_char_field__in=[...])`, and `get_or_create(enc_char_field="x")` find the
   right rows on SQLite, PostgreSQL, and MySQL, using the index column; `iexact`
   and `contains` still raise `FieldError`; fields without an index are unchanged.
-- (Planned, 1.1.0) Lookup values prepared differently from saved values still match:
+- (1.1.0) Lookup values prepared differently from saved values still match:
   `filter(age="30")`, `Decimal("1.5")` with `decimal_places=2`, and a datetime saved
   aware and searched in another time zone. `filter(field=None)` returns rows with NULL.
-- (Planned, 1.1.0) With search keys `[B, A]`, rows indexed with `A` are found;
+- (1.1.0) With search keys `[B, A]`, rows indexed with `A` are found;
   `rebuild_search_indexes` re-indexes them with `B`, after which `[B]` alone finds
   them. `--dry-run` reports stale rows and writes nothing.
-- (Planned, 1.1.0) `unique=True` on an index rejects a duplicate value in
+- (1.1.0) `unique=True` on an index rejects a duplicate value in
   `full_clean()` and in the database.
-- (Planned, 1.1.0) A Boolean source, a missing source, and a missing search key each
+- (1.1.0) A Boolean source, a missing source, and a missing search key each
   give a system check error.
 
 ## Constraints
 
 - Encryption is Fernet from `cryptography`; no other cipher is supported.
 - Fernet tokens are randomized, so equal plaintexts never produce equal ciphertexts.
-  Exact-match search is planned through a separate HMAC index column (ADR 0007,
-  accepted 2026-12-11); the encrypted columns stay Fernet tokens.
+  Exact-match search uses a separate HMAC index column (ADR 0007, 1.1.0); the
+  encrypted columns stay Fernet tokens.
 - Behavior changes are released together in 0.7.0 and listed in the CHANGELOG.
 - Fixtures that contain ciphertext stop loading in 0.7.0 (`dumpdata` writes
   plaintext, so normal fixture round-trips are unaffected).

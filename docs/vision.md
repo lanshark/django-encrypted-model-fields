@@ -81,7 +81,7 @@ Out of scope (stated in the README or implied by the design):
 - Filtering, lookups, and sorting on encrypted values. Fernet tokens are randomized,
   so equal plaintexts do not produce equal ciphertexts. Attempts will raise an error
   rather than silently match nothing. (Exact match through a separate index field is
-  planned for 1.1.0; see Future roadmap.)
+  implemented for 1.1.0; see Future roadmap.)
 - Database indexes or uniqueness on the encrypted values themselves.
 - Key storage or management beyond reading a Django setting.
 
@@ -91,8 +91,8 @@ Future roadmap:
   "blind index" of an encrypted field, so `exact` and `in` lookups and uniqueness work
   on the index column; the encrypted value itself stays a Fernet token and other
   lookups still raise. Designed in
-  `features/encrypted-fields/adr/0007-exact-match-search-index.md` (accepted
-  2026-12-11; in progress).
+  `features/encrypted-fields/adr/0007-exact-match-search-index.md`; implemented
+  2026-12-12, not yet released.
 
 ## Success Criteria
 

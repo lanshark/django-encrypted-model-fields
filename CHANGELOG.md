@@ -1,5 +1,31 @@
 # django-encrypted-model-field Changelog
 
+- Unreleased (1.1.0) - Exact-match search
+  - Upgrading from 1.0.0: nothing changes unless you add a search index;
+    no new migrations are needed, and the stored format is unchanged.
+  - New:
+    - `EncryptedSearchIndex(source="field")` makes `exact` and `in`
+      lookups work on an encrypted field: `filter(email="x")`,
+      `email__in=[...]`, `exclude()`, `get_or_create()`, and admin
+      `search_fields = ["email__exact"]`. It stores an HMAC-SHA256 hash
+      of the value in its own column, so it can be indexed and made
+      `unique`. Other lookups still raise `FieldError`. Not available on
+      Boolean, Float, or JSON fields. See "Searching for an exact value"
+      in the README, including what an index reveals.
+    - The `FIELD_ENCRYPTION_SEARCH_KEY` setting holds the key for search
+      indexes, separate from `FIELD_ENCRYPTION_KEY`; a list of keys
+      allows changing it gradually.
+      `manage.py generate_encryption_key --search` prints a new one.
+    - `manage.py rebuild_search_indexes` fills in or recomputes index
+      values from the stored encrypted values, in batches, without
+      calling `save()`; `--dry-run` reports out-of-date values. Run it
+      after adding an index to a table with rows, changing the search
+      key, or renaming a model or field.
+    - System check errors `encrypted_model_fields.E001` (the index's
+      source isn't an encrypted field), `E002` (unsupported source type),
+      and `E003` (missing or invalid search key). The `W001` warning for
+      `unique=True` on an encrypted field now suggests a search index.
+
 - 1.0.0 - Stable public API, new field types, key rotation command
   - Upgrading from 0.8.0: no code changes, data migration, or new
     migrations are needed, and the stored format is unchanged. Two things

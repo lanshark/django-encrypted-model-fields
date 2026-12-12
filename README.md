@@ -34,6 +34,11 @@ The command works in any project, including one whose models already use
 encrypted fields: the key is read from settings the first time a value is
 encrypted or decrypted, not when `encrypted_model_fields` is imported.
 
+With `--search`, it prints a key for `FIELD_ENCRYPTION_SEARCH_KEY` instead
+(see "Searching for an exact value" below):
+
+    ./manage.py generate_encryption_key --search
+
 ## Getting Started
 
 Requires Python 3.10+ and Django 5.2 or later.
@@ -131,7 +136,9 @@ run finishes without errors.
 ## Querying Encrypted Fields
 
 Encrypting the same value twice gives different results, so the database
-can't compare encrypted values. Only the `isnull` lookup is supported:
+can't compare encrypted values. Unless the field has a search index (see
+"Searching for an exact value" below), only the `isnull` lookup is
+supported:
 
     EncryptedFieldModel.objects.filter(encrypted_char_field__isnull=True)
 
@@ -147,7 +154,108 @@ an error, but the order is meaningless.
 `manage.py check` warns when an encrypted field sets `unique=True`
 (`encrypted_model_fields.W001`), `db_index=True` (`W002`), or
 `primary_key=True` (`W003`), since none of these can work on encrypted
-values.
+values. For unique values, use a search index with `unique=True`.
+
+### Searching for an exact value
+
+To find rows by an exact value, such as an email address or an account
+number, add an `EncryptedSearchIndex` next to the encrypted field. The
+index stores a keyed hash (HMAC-SHA256) of the value; equal values give
+equal hashes, so the database can compare and index them while the value
+itself stays encrypted.
+
+1. Generate a search key and add it to your settings. It is separate from
+   `FIELD_ENCRYPTION_KEY`; keep it as secret, and store it apart from the
+   database:
+
+       ./manage.py generate_encryption_key --search
+
+       FIELD_ENCRYPTION_SEARCH_KEY = "..."
+
+2. Add an index for each field you want to search, then run
+   `makemigrations` and `migrate`:
+
+       from encrypted_model_fields.fields import EncryptedEmailField, EncryptedSearchIndex
+
+       class Customer(models.Model):
+           email = EncryptedEmailField()
+           email_index = EncryptedSearchIndex(source="email", unique=True)
+
+3. If the table already has rows, fill in their index values:
+
+       ./manage.py rebuild_search_indexes
+
+Then `exact` and `in` lookups on the encrypted field use the index:
+
+    Customer.objects.filter(email="alice@example.com")
+    Customer.objects.get(email="alice@example.com")
+    Customer.objects.filter(email__in=["alice@example.com", "bob@example.com"])
+    Customer.objects.exclude(email="alice@example.com")
+    Customer.objects.get_or_create(email="alice@example.com")
+
+Search values are prepared as saved values are, so `filter(age="30")`
+finds `30`, a Decimal is rounded to the field's `decimal_places`, and a
+datetime matches the same moment in any time zone. `filter(email=None)`
+finds rows where the field is NULL. Matching is case-sensitive, and every
+other lookup (`iexact`, `contains`, `gt`, and so on) still raises
+`FieldError`. In the admin, use `search_fields = ["email__exact"]`; the
+`"=email"` prefix means `iexact` and isn't supported.
+
+`EncryptedSearchIndex` takes the usual field options. Its defaults are
+`db_index=True`, `editable=False`, `blank=True`, and `null` copied from
+the source field. With `unique=True`, the database enforces uniqueness
+and model validation reports duplicates. The index can't be used on
+`EncryptedBooleanField`, `EncryptedFloatField`, or `EncryptedJSONField`
+(`encrypted_model_fields.E002`).
+
+The index value is computed from the encrypted field whenever the record
+is saved through `save()`, `create()`, `bulk_create()`,
+`get_or_create()`, `update_or_create()`, or `loaddata`. These leave the
+index out of date:
+
+- `QuerySet.update()` of the encrypted field;
+- `bulk_update()` or `save(update_fields=[...])` that list the encrypted
+  field but not its index (list both);
+- raw SQL.
+
+`./manage.py rebuild_search_indexes --dry-run` reports out-of-date index
+values without changing anything, and running it without `--dry-run`
+repairs them. The command takes `app_label`, `app_label.Model`, or
+`app_label.Model.field` labels, and `--batch-size` and `--database`, like
+`rotate_encryption_keys`.
+
+To change the search key, put the new key first in a list:
+
+    FIELD_ENCRYPTION_SEARCH_KEY = ["new key", "old key"]
+
+New index values use the first key, and searches match values made with
+any key, so searching keeps working. Run `rebuild_search_indexes`, then
+remove the old key. While both keys are in use, a `unique=True` index
+doesn't detect a duplicate whose index value was made with the other key.
+
+Each index uses its own derived key, chosen by its `context`, which
+defaults to `"<app_label>.<model_name>.<source field>"`. Renaming the
+model or the field changes it, so run `rebuild_search_indexes` after a
+rename, or set `context` to a fixed string first to keep the index values
+valid:
+
+    email_index = EncryptedSearchIndex(source="email", context="customers.customer.email")
+
+What an index reveals:
+
+- Anyone who can read the database can see which rows share a value. Use
+  an index only for values that are rarely shared, such as email addresses
+  or account numbers, not for values with a few common choices, such as a
+  status or a country.
+- Someone who has both the database and the search key can find a value
+  with few possibilities, such as a date of birth or a national ID number,
+  by hashing every candidate. Keep the search key secret, and separate
+  from the database.
+
+`manage.py check` reports an error when an index's source isn't an
+encrypted field on the same model (`E001`), when the source type is
+unsupported (`E002`), or when `FIELD_ENCRYPTION_SEARCH_KEY` is missing or
+invalid (`E003`).
 
 ### Saving expressions
 
@@ -199,16 +307,20 @@ version:
   and `decrypt_str()` for encrypting and decrypting a string with the
   configured keys;
 - `encrypted_model_fields.__version__`;
-- the settings `FIELD_ENCRYPTION_KEY` and
-  `FIELD_ENCRYPTION_ALLOW_PLAINTEXT`;
-- the system check IDs `encrypted_model_fields.W001`, `W002`, and `W003`;
-- the `generate_encryption_key` and `rotate_encryption_keys` commands:
-  their arguments, options, and exit status, but not the wording of
-  their output;
-- the rules for querying encrypted fields and saving expressions to them
+- the settings `FIELD_ENCRYPTION_KEY`, `FIELD_ENCRYPTION_ALLOW_PLAINTEXT`,
+  and `FIELD_ENCRYPTION_SEARCH_KEY` (from 1.1.0);
+- the system check IDs `encrypted_model_fields.W001`, `W002`, and `W003`,
+  and `E001`, `E002`, and `E003` (from 1.1.0);
+- the `generate_encryption_key`, `rotate_encryption_keys`, and
+  `rebuild_search_indexes` (from 1.1.0) commands: their arguments,
+  options, and exit status, but not the wording of their output;
+- the rules for querying encrypted fields, searching them through an
+  `EncryptedSearchIndex` (from 1.1.0), and saving expressions to them
   (see above);
 - the stored format: values written by any 1.x release can be read by
-  every later 1.x release.
+  every later 1.x release, and search index values written by any 1.x
+  release keep matching in every later 1.x release with the same key and
+  context.
 
 `get_crypter()`, `parse_key()`, and `CRYPTER` in
 `encrypted_model_fields.fields` keep working throughout 1.x, but are
