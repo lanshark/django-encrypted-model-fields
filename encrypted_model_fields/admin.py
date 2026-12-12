@@ -6,11 +6,18 @@ imported by ``encrypted_model_fields`` itself, so projects without
 """
 
 from collections.abc import Callable, Mapping, Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
+from django.contrib import admin
 from django.core import checks
 from django.core.exceptions import FieldDoesNotExist
 from django.http import HttpRequest
+
+if TYPE_CHECKING:
+    # The mixin is only used with ModelAdmin; type checkers see it as the base.
+    _AdminBase = admin.ModelAdmin[Any]
+else:
+    _AdminBase = object
 
 __all__ = ["MASK", "MaskedFieldsAdminMixin", "mask"]
 
@@ -47,7 +54,7 @@ def mask(value: Any, visible: int = 4) -> Any:
     return MASK + text[-visible:]
 
 
-class MaskedFieldsAdminMixin:
+class MaskedFieldsAdminMixin(_AdminBase):
     """Mask chosen fields in a ``ModelAdmin``'s change list and change form.
 
     Put it before ``admin.ModelAdmin`` in the bases and set ``masked_fields`` to a
@@ -55,6 +62,9 @@ class MaskedFieldsAdminMixin:
     without :meth:`can_view_unmasked`, a masked field shows :func:`mask` of its value
     in ``list_display`` and is read-only and masked in the change form. The add form
     is not masked: it has no stored value to hide.
+
+    The overridden ``ModelAdmin`` methods return ``Any``: they return display callables
+    where Django accepts them, which django-stubs' string-only types do not allow.
     """
 
     masked_fields: Mapping[str, int] = {}
@@ -73,7 +83,7 @@ class MaskedFieldsAdminMixin:
 
     def _masked_display(self, name: str) -> Callable[[Any], Any]:
         """Return the display callable for ``name``; the same object every time."""
-        displays = self.__dict__.setdefault("_masked_displays", {})
+        displays: dict[str, Callable[[Any], Any]] = self.__dict__.setdefault("_masked_displays", {})
         if name not in displays:
             field = self.model._meta.get_field(name)
             visible = self.masked_fields[name]
@@ -86,13 +96,12 @@ class MaskedFieldsAdminMixin:
 
             # The name gives the column and row their usual CSS classes and help text.
             display.__name__ = display.__qualname__ = name
-            display.short_description = field.verbose_name
-            displays[name] = display
+            displays[name] = admin.display(description=field.verbose_name)(display)
         return displays[name]
 
-    def _replace_names(self, items: Sequence, names: list[str]) -> list:
+    def _replace_names(self, items: Sequence[Any], names: list[str]) -> list[Any]:
         """Replace masked names in a fields list (lines may be tuples) with callables."""
-        replaced = []
+        replaced: list[Any] = []
         for item in items:
             if isinstance(item, (list, tuple)):
                 replaced.append(tuple(self._replace_names(item, names)))
@@ -107,11 +116,11 @@ class MaskedFieldsAdminMixin:
 
     # Change list.
 
-    def get_list_display(self, request: HttpRequest) -> Sequence:
+    def get_list_display(self, request: HttpRequest) -> Any:
         list_display = super().get_list_display(request)
         return self._replace_names(list_display, self._masked_names(request))
 
-    def get_list_display_links(self, request: HttpRequest, list_display: Sequence) -> Sequence | None:
+    def get_list_display_links(self, request: HttpRequest, list_display: Any) -> Any:
         links = super().get_list_display_links(request, list_display)
         if not links:
             return links
@@ -119,7 +128,7 @@ class MaskedFieldsAdminMixin:
 
     # Change form.
 
-    def get_exclude(self, request: HttpRequest, obj: Any = None) -> Sequence | None:
+    def get_exclude(self, request: HttpRequest, obj: Any = None) -> Any:
         excluded = super().get_exclude(request, obj)
         names = self._form_masked_names(request, obj)
         if not names:
@@ -131,8 +140,8 @@ class MaskedFieldsAdminMixin:
         excluded = list(excluded or [])
         return excluded + [name for name in names if name not in excluded]
 
-    def get_readonly_fields(self, request: HttpRequest, obj: Any = None) -> Sequence:
-        readonly = super().get_readonly_fields(request, obj)
+    def get_readonly_fields(self, request: HttpRequest, obj: Any = None) -> Any:
+        readonly: list[Any] | Sequence[Any] = super().get_readonly_fields(request, obj)
         names = self._form_masked_names(request, obj)
         if not names:
             return readonly
@@ -143,8 +152,8 @@ class MaskedFieldsAdminMixin:
                 readonly.append(display)
         return readonly
 
-    def get_fields(self, request: HttpRequest, obj: Any = None) -> Sequence:
-        fields = super().get_fields(request, obj)
+    def get_fields(self, request: HttpRequest, obj: Any = None) -> Any:
+        fields: list[Any] | Sequence[Any] = super().get_fields(request, obj)
         names = self._form_masked_names(request, obj)
         if not names:
             return fields
@@ -167,7 +176,7 @@ class MaskedFieldsAdminMixin:
             fields.insert(position, display)
         return fields
 
-    def get_fieldsets(self, request: HttpRequest, obj: Any = None) -> list:
+    def get_fieldsets(self, request: HttpRequest, obj: Any = None) -> Any:
         fieldsets = super().get_fieldsets(request, obj)
         names = self._form_masked_names(request, obj)
         if not names or not self.fieldsets:
@@ -188,7 +197,7 @@ class MaskedFieldsAdminMixin:
 
         if not isinstance(self.masked_fields, Mapping):
             return [error("masked_fields must be a dict of field name to visible characters.")]
-        errors = []
+        errors: list[checks.CheckMessage] = []
         filtered = {
             item if isinstance(item, str) else item[0] for item in self.list_filter if isinstance(item, (str, tuple))
         }

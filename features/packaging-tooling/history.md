@@ -1004,6 +1004,16 @@ Implementation summary:
     the index exists when a search lookup runs). One `type: ignore[attr-defined]`,
     commented: django-stubs does not declare `F.name`. The search lookups return SQL
     params as a tuple instead of a list (Django accepts either).
+- Step 3: mypy `files` widened to the whole package; strict mypy passes.
+  - `admin.py`: `MaskedFieldsAdminMixin` subclasses `ModelAdmin[Any]` for type
+    checkers only. Its `ModelAdmin` overrides return `Any`, because they return
+    display callables where Django accepts them and django-stubs types `fields`,
+    `readonly_fields`, and `list_display` as strings only. The display callable's
+    description is set with `admin.display(description=...)` (which sets the same
+    `short_description` attribute) instead of assigning the attribute.
+  - The three commands: every function annotated; `cast()` where the type is known
+    (an index's source is an encrypted field, concrete fields have a column,
+    rotated values have a new token); `cursor.rowcount == 1` wrapped in `bool()`.
 
 ## Consolidated Implementation Notes
 

@@ -4,13 +4,15 @@ See features/encrypted-fields/adr/0006-rotate-stored-tokens.md.
 """
 
 import dataclasses
+from typing import Any, cast
 
 import cryptography.fernet
 from django.apps import apps
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.db import DEFAULT_DB_ALIAS, connections, router, transaction
+from django.db.backends.base.base import BaseDatabaseWrapper
 from django.db.models import ExpressionWrapper, F, Model, TextField
 
 from encrypted_model_fields.fields import (
@@ -37,7 +39,7 @@ class _FieldResult:
     current: int = 0
     changed: int = 0
     encrypted: int = 0
-    undecryptable: list = dataclasses.field(default_factory=list)
+    undecryptable: list[Any] = dataclasses.field(default_factory=list)
 
 
 class Command(BaseCommand):
@@ -47,7 +49,7 @@ class Command(BaseCommand):
         "then the old keys can be removed."
     )
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument(
             "labels",
             nargs="*",
@@ -71,7 +73,9 @@ class Command(BaseCommand):
             help="Count the values that would change, without writing anything.",
         )
 
-    def handle(self, *args, labels: list[str], batch_size: int, database: str, dry_run: bool, **options):
+    def handle(
+        self, *args: Any, labels: list[str], batch_size: int, database: str, dry_run: bool, **options: Any
+    ) -> None:
         if batch_size < 1:
             raise CommandError("--batch-size must be a positive integer.")
         if database not in connections:
@@ -85,7 +89,7 @@ class Command(BaseCommand):
         self.allow_plaintext = _allow_plaintext()
         self.verbosity = options["verbosity"]
 
-        results = {}
+        results: dict[str, _FieldResult] = {}
         for model in self._models(labels, database):
             self._rotate_model(model, database, batch_size, results)
 
@@ -100,7 +104,7 @@ class Command(BaseCommand):
     def _models(self, labels: list[str], database: str) -> list[type[Model]]:
         """Return the concrete, managed models to rotate on this database, in label order."""
         if labels:
-            models = []
+            models: list[type[Model]] = []
             for label in labels:
                 app_label, _, model_name = label.partition(".")
                 try:
@@ -122,7 +126,9 @@ class Command(BaseCommand):
             selected.append(model)
         return sorted(selected, key=lambda model: model._meta.label)
 
-    def _rotate_model(self, model: type[Model], database: str, batch_size: int, results: dict) -> None:
+    def _rotate_model(
+        self, model: type[Model], database: str, batch_size: int, results: dict[str, _FieldResult]
+    ) -> None:
         fields = _encrypted_fields(model)
         for field in fields:
             results[f"{model._meta.label}.{field.name}"] = _FieldResult()
@@ -147,7 +153,16 @@ class Command(BaseCommand):
                     for field, token in zip(fields, tokens, strict=True):
                         self._rotate_value(model, field, pk, db_pk, token, connection, results)
 
-    def _rotate_value(self, model, field, pk, db_pk, token, connection, results) -> None:
+    def _rotate_value(
+        self,
+        model: type[Model],
+        field: EncryptedMixin,
+        pk: Any,
+        db_pk: Any,
+        token: str | bytes | None,
+        connection: BaseDatabaseWrapper,
+        results: dict[str, _FieldResult],
+    ) -> None:
         result = results[f"{model._meta.label}.{field.name}"]
         if token is None:
             return
@@ -158,7 +173,8 @@ class Command(BaseCommand):
             result.current += 1
         elif status == _UNDECRYPTABLE:
             result.undecryptable.append(pk)
-        elif self.dry_run or _write_if_unchanged(model, field, db_pk, token, new_token, connection):
+        # Rotated and encrypted values always have a new token.
+        elif self.dry_run or _write_if_unchanged(model, field, db_pk, token, cast(str, new_token), connection):
             if status == _ENCRYPT:
                 result.encrypted += 1
             else:
@@ -183,7 +199,7 @@ class Command(BaseCommand):
             return _ENCRYPT, self.crypter.encrypt(data).decode("utf-8")
         return _UNDECRYPTABLE, None
 
-    def _report(self, results: dict) -> None:
+    def _report(self, results: dict[str, _FieldResult]) -> None:
         rotated_label = "would be rotated" if self.dry_run else "rotated"
         totals = _FieldResult()
         for name, result in results.items():
@@ -214,22 +230,31 @@ class Command(BaseCommand):
         return summary
 
 
-def _first_key(configured):
+def _first_key(configured: Any) -> Any:
     return configured[0] if isinstance(configured, (list, tuple)) else configured
 
 
-def _encrypted_fields(model: type[Model]) -> list:
+def _encrypted_fields(model: type[Model]) -> list[EncryptedMixin]:
     """Return the model's own concrete encrypted fields (inherited ones belong to the parent)."""
     return [field for field in model._meta.local_concrete_fields if isinstance(field, EncryptedMixin)]
 
 
-def _write_if_unchanged(model, field, db_pk, old_token: str, new_token: str, connection) -> bool:
+def _write_if_unchanged(
+    model: type[Model],
+    field: EncryptedMixin,
+    db_pk: Any,
+    old_token: str,
+    new_token: str,
+    connection: BaseDatabaseWrapper,
+) -> bool:
     """Write new_token only if the column still holds old_token; return True if written."""
     quote = connection.ops.quote_name
+    # Encrypted fields are concrete, so they have a column.
+    column = cast(str, field.column)
     sql = (
-        f"UPDATE {quote(model._meta.db_table)} SET {quote(field.column)} = %s "
-        f"WHERE {quote(model._meta.pk.column)} = %s AND {quote(field.column)} = %s"
+        f"UPDATE {quote(model._meta.db_table)} SET {quote(column)} = %s "
+        f"WHERE {quote(model._meta.pk.column)} = %s AND {quote(column)} = %s"
     )
     with connection.cursor() as cursor:
         cursor.execute(sql, [new_token, db_pk, old_token])
-        return cursor.rowcount == 1
+        return bool(cursor.rowcount == 1)

@@ -95,7 +95,7 @@ quote-style = "double"
 # Strict type checking of the package; see docs/adr/0006-ship-type-hints.md.
 python_version = "3.10"
 strict = true
-files = ["encrypted_model_fields/__init__.py", "encrypted_model_fields/fields.py"]
+files = ["encrypted_model_fields"]
 plugins = ["mypy_django_plugin.main"]
 
 [tool.django-stubs]
