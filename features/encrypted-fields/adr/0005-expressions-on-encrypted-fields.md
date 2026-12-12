@@ -59,3 +59,12 @@ the values it produces are already encrypted.
   itself and by common libraries.
 - Decide by the expression's `output_field` alone: functions such as `Lower()` take their
   `output_field` from their source column, so they would pass.
+
+
+## Correction (2026-12-11)
+
+The Context above says `create(field=Value("x"))` stored `"x"` unencrypted. That was
+inferred from Django's source and is wrong: testing the 0.8.0 release shows `create()`
+and `save()` with `Value("x")` stored the encrypted text `"Value('x')"`, like
+`update()`. It also showed that 0.8.0's `bulk_update()` of integer and date fields
+raised `TypeError` rather than storing text. The Decision is unchanged.
