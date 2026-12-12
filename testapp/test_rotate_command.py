@@ -117,10 +117,10 @@ class TestRotateEncryptionKeys(TestCase):
         (pk,) = self._create_with_key_a()
         original = rotate_encryption_keys.Command._new_token
 
-        def change_row_first(command, token):
+        def change_row_first(command, token, plaintext_allowed):
             if token == _stored(models.TestModel, pk, "enc_char_field"):
                 models.TestModel.objects.filter(pk=pk).update(enc_char_field="written meanwhile")
-            return original(command, token)
+            return original(command, token, plaintext_allowed)
 
         with (
             self.settings(FIELD_ENCRYPTION_KEY=[KEY_B, KEY_A]),

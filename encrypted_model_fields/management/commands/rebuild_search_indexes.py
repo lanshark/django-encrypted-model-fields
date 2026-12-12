@@ -189,7 +189,7 @@ class Command(BaseCommand):
             plaintext = self.crypter.decrypt(token.encode("utf-8")).decode("utf-8")
         except cryptography.fernet.InvalidToken:
             # The same rule as loading: plaintext only if allowed and not shaped like a token.
-            if not self.allow_plaintext or _looks_like_fernet_token(token):
+            if not (self.allow_plaintext and source._plaintext_supported) or _looks_like_fernet_token(token):
                 raise
             plaintext = token
         text = source._search_text(source._from_db_plaintext(plaintext, connection))

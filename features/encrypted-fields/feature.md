@@ -64,20 +64,20 @@ New field types (1.0.0; see `adr/0004-store-decimal-and-json-values.md`):
 
 Binary field (1.1.0, unreleased; see `adr/0008-store-binary-values-as-encrypted-bytes.md`):
 
-- (Planned) `EncryptedBinaryField` wraps `BinaryField`. The value's bytes are
+- `EncryptedBinaryField` wraps `BinaryField`. The value's bytes are
   encrypted directly (no base64 step before encryption) into a Fernet token stored in
   the text column, like every other field.
-- (Planned) Values load as `bytes` on every backend. `bytes`, `bytearray`, and
+- Values load as `bytes` on every backend. `bytes`, `bytearray`, and
   `memoryview` can be saved; `None` is stored as NULL and `b""` as an encrypted empty
   value. `editable=False` by default, `max_length` validates the byte length, and
   `b""` is an empty value, as in `BinaryField`. `dumpdata` writes base64 and
   `loaddata` reads it.
-- (Planned) A stored value that is not a Fernet token always raises
+- A stored value that is not a Fernet token always raises
   `DecryptionError`, even with `FIELD_ENCRYPTION_ALLOW_PLAINTEXT = True`, and
   `rotate_encryption_keys` and `rebuild_search_indexes` report it as undecryptable:
   converting a binary column to text gives the database's text form, not the bytes.
   An existing `BinaryField` is converted with a data migration.
-- (Planned) Only `isnull` lookups; an `EncryptedSearchIndex` on it is error `E002`.
+- Only `isnull` lookups; an `EncryptedSearchIndex` on it is error `E002`.
 
 Keys:
 
@@ -299,7 +299,7 @@ Exact-match search (1.1.0, unreleased; see `adr/0007-exact-match-search-index.md
 - (1.1.0) A Boolean source, a missing source, and a missing search key each
   give a system check error.
 
-- (Planned, 1.1.0) `EncryptedBinaryField` round-trips all 256 byte values, `b""`,
+- (1.1.0) `EncryptedBinaryField` round-trips all 256 byte values, `b""`,
   `None`, `bytearray` and `memoryview` input, and a 1 MB value on SQLite, PostgreSQL,
   and MySQL, loading as `bytes` with a stored value starting with `gAAAAA`;
   `rotate_encryption_keys` rotates it; a stored value that is not a token raises

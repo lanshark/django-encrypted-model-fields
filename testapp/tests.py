@@ -108,6 +108,7 @@ class TestModelTestCase(TestCase):
         inst.enc_time_field = datetime.time(1, 2, 3)
         inst.enc_json_field = {"a": [1, None]}
         inst.enc_json_encoder_field = {"when": datetime.date(2020, 1, 2)}
+        inst.enc_binary_field = b"\x00\xffbinary"
         inst.save()
 
         d = models.TestModel.objects.values()[0]

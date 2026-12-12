@@ -34,6 +34,7 @@ from django.utils.functional import cached_property
 __all__ = [
     "DecryptionError",
     "EncryptedBigIntegerField",
+    "EncryptedBinaryField",
     "EncryptedBooleanField",
     "EncryptedCharField",
     "EncryptedDateField",
@@ -249,6 +250,9 @@ def _output_field(expression):
 class EncryptedMixin:
     # Whether an EncryptedSearchIndex may use this field as its source (ADR 0007).
     _search_supported = True
+    # Whether FIELD_ENCRYPTION_ALLOW_PLAINTEXT passes unencrypted stored values through
+    # (ADR 0008: not for binary values).
+    _plaintext_supported = True
 
     def get_lookup(self, lookup_name):
         if lookup_name in _ALLOWED_LOOKUPS:
@@ -318,14 +322,18 @@ class EncryptedMixin:
         if isinstance(value, bytes):
             value = value.decode("utf-8")
         try:
-            value = decrypt_str(value)
+            value = self._decrypt_token(value)
         except cryptography.fernet.InvalidToken as e:
             # Never pass a token through: re-saving it would encrypt ciphertext.
-            if not _allow_plaintext() or _looks_like_fernet_token(value):
+            if not (self._plaintext_supported and _allow_plaintext()) or _looks_like_fernet_token(value):
                 raise DecryptionError(
                     f"Could not decrypt {self.model._meta.label}.{self.name} with the configured FIELD_ENCRYPTION_KEY."
                 ) from e
         return self._from_db_plaintext(value, connection)
+
+    def _decrypt_token(self, token: str):
+        """Decrypt a stored token to the plaintext that _from_db_plaintext converts."""
+        return decrypt_str(token)
 
     def _from_db_plaintext(self, value, connection):
         """Convert a decrypted database value to its Python type."""
@@ -385,11 +393,13 @@ class EncryptedMixin:
 
         if value is None:
             return value
+        plaintext = self._to_db_plaintext(value)
+        data = plaintext if isinstance(plaintext, bytes) else plaintext.encode("utf-8")
         # decode the encrypted value to a unicode string, else this breaks in pgsql
-        return (encrypt_str(self._to_db_plaintext(value))).decode("utf-8")
+        return _get_cached_crypter().encrypt(data).decode("utf-8")
 
-    def _to_db_plaintext(self, value) -> str:
-        """Convert a prepared, non-None Python value to the text that is encrypted."""
+    def _to_db_plaintext(self, value) -> str | bytes:
+        """Convert a prepared, non-None Python value to the text (or bytes) that is encrypted."""
         return str(value)
 
     def _search_text(self, value) -> str | None:
@@ -469,6 +479,38 @@ class EncryptedDateTimeField(EncryptedMixin, django.db.models.DateTimeField):
 
 class EncryptedEmailField(EncryptedMixin, django.db.models.EmailField):
     pass
+
+
+class EncryptedBinaryField(EncryptedMixin, django.db.models.BinaryField):
+    """Encrypted binary data, loaded as bytes.
+
+    The bytes are encrypted directly, and unencrypted stored values are never passed
+    through. See features/encrypted-fields/adr/0008-store-binary-values-as-encrypted-bytes.md.
+    """
+
+    _search_supported = False
+    _plaintext_supported = False
+
+    def _to_db_plaintext(self, value) -> bytes:
+        if isinstance(value, str):
+            raise TypeError(f"{self} stores bytes, not str; encode the text first.")
+        return bytes(value)
+
+    def _decrypt_token(self, token: str) -> bytes:
+        return _get_cached_crypter().decrypt(token.encode("utf-8"))
+
+    def _from_db_plaintext(self, value, connection) -> bytes:
+        return bytes(value)
+
+    # The column holds a text token, so do not use BinaryField's binary placeholder
+    # (MySQL's "_binary %s"). Django 5.2 calls get_placeholder; 6.0+ get_placeholder_sql.
+    def get_placeholder(self, value, compiler, connection):
+        return "%s"
+
+    def get_placeholder_sql(self, value, compiler, connection):
+        if hasattr(value, "as_sql"):
+            return compiler.compile(value)
+        return "%s", (value,)
 
 
 class EncryptedBooleanField(EncryptedMixin, django.db.models.BooleanField):

@@ -153,7 +153,7 @@ class Command(BaseCommand):
             return
         if isinstance(token, bytes):
             token = token.decode("utf-8")
-        status, new_token = self._new_token(token)
+        status, new_token = self._new_token(token, self.allow_plaintext and field._plaintext_supported)
         if status == _CURRENT:
             result.current += 1
         elif status == _UNDECRYPTABLE:
@@ -166,7 +166,7 @@ class Command(BaseCommand):
         else:
             result.changed += 1
 
-    def _new_token(self, token: str) -> tuple[str, str | None]:
+    def _new_token(self, token: str, plaintext_allowed: bool) -> tuple[str, str | None]:
         """Return (status, new token): the token re-encrypted with the first key, if it needs it."""
         data = token.encode("utf-8")
         try:
@@ -179,7 +179,7 @@ class Command(BaseCommand):
         except cryptography.fernet.InvalidToken:
             pass
         # The same rule as loading: plaintext only if allowed and not shaped like a token.
-        if self.allow_plaintext and not _looks_like_fernet_token(token):
+        if plaintext_allowed and not _looks_like_fernet_token(token):
             return _ENCRYPT, self.crypter.encrypt(data).decode("utf-8")
         return _UNDECRYPTABLE, None
 
