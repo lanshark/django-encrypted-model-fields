@@ -11,7 +11,7 @@ protected at rest while models are used like ordinary Django models.
 Implemented, including the Tier 1 changes for 0.7.0 (steps 5–8, 2026-12-10), for
 0.8.0 the PostgreSQL integer save fix and fixed integer ranges, and for 1.0.0 the seven
 new field types, the expression fixes, the `rotate_encryption_keys` command, and the
-public API (2026-12-11; see `docs/vision.md`, Release Path). Requirements marked
+public API (released in 1.0.0 on 2026-12-11; see `docs/vision.md`, Release Path). Requirements marked
 "(Planned)" describe behavior the code does not have yet.
 
 ## Requirements

@@ -47,8 +47,8 @@ The target is a stable 1.0.0 release, reached in stages (decided 2026-12-10):
   from issues #4–#6): PyPI attestations on published files (#4, ADR 0004), a weekly
   pre-commit hook autoupdate workflow (#5), and contributor and security documents
   with issue templates (#6). The tooling items do not change the package and can
-  land before the field work. All 1.0.0 items were merged on 2026-12-11; the version
-  is set to 1.0.0 and the release is published when the maintainer tags it.
+  land before the field work. 1.0.0 was released on 2026-12-11 on GitHub and PyPI,
+  with attestations for its files.
 
 ## Product Scope
 
