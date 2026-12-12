@@ -1230,6 +1230,47 @@ Verification:
 - Documentation only; `uv run pytest` (199 passed) and
   `uv run pre-commit run --all-files` pass.
 
+### 2026-12-12 - Exact-match search: CI fixes
+
+Prompt:
+
+> check CI on PR 20
+>
+> Fix both
+
+Intent:
+
+- Fix the two causes of the CI failures on PR #20 (11 of 20 checks; every Django 6.1
+  job passed): `datetime.UTC` in the new tests, and admin exact search on non-text
+  fields before Django 6.1.
+
+Implementation summary:
+
+- `datetime.UTC` (Python 3.11+) replaced with `datetime.timezone.utc` in
+  `test_search_index.py`, `test_search_lookups.py`, and `test_rebuild_command.py`;
+  it failed every Python 3.10 job. The package code already used
+  `datetime.timezone.utc`.
+- Admin search: in Django 5.2 and 6.0, `ModelAdmin.get_search_results()` turns
+  `"field__exact"` on a non-`CharField`/`TextField` field into a filter on
+  `Cast(field, CharField())`, which compares the encrypted text, does not reach the
+  field's lookups, and silently matches nothing. Django 6.1 uses the `exact` lookup.
+  The admin test is split: text fields on every version, non-text fields on 6.1+, and
+  a test recording that non-text fields find nothing before 6.1. README and
+  `feature.md` document the limitation and the workaround (override
+  `get_search_results()`).
+- Cause of the miss: steps 1–5 were tested locally only with Python 3.15 and Django
+  6.1. Before pushing a change that touches tests, also run Python 3.10 with Django
+  5.2 and `--resolution lowest-direct`.
+
+Verification:
+
+- SQLite: Python 3.10/Django 5.2, Python 3.12/Django 6.0, lowest supported versions
+  (Python 3.10, Django 5.2.0), and Python 3.15/Django 6.1: 200 passed, 1 skipped
+  each. With the fixes stashed, Python 3.10/Django 5.2 had 7 failures (reproduced).
+- PostgreSQL 14 (Python 3.10, Django 5.2) and MySQL 8.0 (python:3.10 container,
+  Django 5.2): 200 passed, 1 skipped (podman; containers stopped afterwards).
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

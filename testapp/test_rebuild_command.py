@@ -48,7 +48,7 @@ def _full_row(**overrides) -> Search:
         "code": "A1",
         "number": 30,
         "amount": Decimal("1.5"),
-        "moment": datetime.datetime(2026, 12, 12, 15, 30, tzinfo=datetime.UTC),
+        "moment": datetime.datetime(2026, 12, 12, 15, 30, tzinfo=datetime.timezone.utc),
         "day": datetime.date(2026, 12, 12),
         "token": uuid.UUID("12345678-1234-5678-1234-567812345678"),
     }

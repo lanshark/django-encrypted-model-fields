@@ -198,8 +198,16 @@ finds `30`, a Decimal is rounded to the field's `decimal_places`, and a
 datetime matches the same moment in any time zone. `filter(email=None)`
 finds rows where the field is NULL. Matching is case-sensitive, and every
 other lookup (`iexact`, `contains`, `gt`, and so on) still raises
-`FieldError`. In the admin, use `search_fields = ["email__exact"]`; the
-`"=email"` prefix means `iexact` and isn't supported.
+`FieldError`.
+
+In the admin, use `search_fields = ["email__exact"]`; the `"=email"`
+prefix means `iexact` and isn't supported. This works for text-based
+fields (Char, Text, Email, URL) on every supported Django version. For
+other types (integer, Decimal, date, datetime, time, UUID) it needs
+Django 6.1 or later: earlier versions compare the field converted to
+text, which is the encrypted value, so the search silently finds
+nothing. On those versions, override `ModelAdmin.get_search_results()`
+to filter with `field=value` instead.
 
 `EncryptedSearchIndex` takes the usual field options. Its defaults are
 `db_index=True`, `editable=False`, `blank=True`, and `null` copied from

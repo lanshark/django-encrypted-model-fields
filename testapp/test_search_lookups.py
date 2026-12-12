@@ -5,10 +5,12 @@ See features/encrypted-fields/adr/0007-exact-match-search-index.md.
 
 import base64
 import datetime
+import unittest
 import uuid
 import zoneinfo
 from decimal import Decimal
 
+import django
 from django.contrib import admin
 from django.core.exceptions import FieldError, ValidationError
 from django.db.models import F, Q
@@ -94,7 +96,7 @@ class InLookupTests(TestCase):
 
 class PreparedValueTests(TestCase):
     def test_lookup_values_are_prepared_like_saved_values(self):
-        moment = datetime.datetime(2026, 12, 12, 15, 30, tzinfo=datetime.UTC)
+        moment = datetime.datetime(2026, 12, 12, 15, 30, tzinfo=datetime.timezone.utc)
         token = uuid.UUID("12345678-1234-5678-1234-567812345678")
         obj = Search.objects.create(
             code="A1", number=30, amount=Decimal("1.5"), moment=moment, day=datetime.date(2026, 12, 12), token=token
@@ -167,9 +169,20 @@ class AdminSearchTests(TestCase):
         queryset, _ = model_admin.get_search_results(request, Search.objects.all(), term)
         return list(queryset)
 
-    def test_exact_search_fields(self):
+    def test_exact_search_on_a_text_field(self):
+        self.assertEqual(self.search(["email__exact"], "alice@example.com"), [self.alice])
+        self.assertEqual(self.search(["email__exact"], "carol@example.com"), [])
+
+    @unittest.skipIf(django.VERSION < (6, 1), "Before Django 6.1 the admin casts non-text fields to text.")
+    def test_exact_search_on_a_non_text_field(self):
         self.assertEqual(self.search(["email__exact", "number__exact"], "alice@example.com"), [self.alice])
         self.assertEqual(self.search(["email__exact", "number__exact"], "30"), [self.alice])
+
+    @unittest.skipIf(django.VERSION >= (6, 1), "Django 6.1 uses the exact lookup for non-text fields.")
+    def test_exact_search_on_a_non_text_field_before_django_6_1_finds_nothing(self):
+        # The admin compares CAST(number AS text), the encrypted value, so the index is not
+        # used and nothing matches. The README documents this.
+        self.assertEqual(self.search(["number__exact"], "30"), [])
 
     def test_equals_prefix_is_iexact_and_raises(self):
         with self.assertRaises(FieldError):

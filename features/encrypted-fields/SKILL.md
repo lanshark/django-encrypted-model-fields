@@ -49,6 +49,11 @@ management commands,
 ## Validation
 
 - Run the smallest useful validation for the change (see `docs/ai/workflow.md`).
+- Before pushing, also run the oldest supported versions, which CI tests:
+  `uv run --isolated --python 3.10 --with "django>=5.2,<5.3" pytest` and
+  `uv run --isolated --python 3.10 --resolution lowest-direct pytest`. Avoid
+  `datetime.UTC` and other Python 3.11+ names, and check Django behavior that
+  changed after 5.2.
 - Record validation results in `history.md`.
 - If validation cannot be run, document the reason.
 

@@ -115,7 +115,7 @@ class SearchIndexValueTests(SimpleTestCase):
                 )
 
     def test_same_moment_in_any_time_zone_gives_the_same_digest(self):
-        utc = datetime.datetime(2026, 12, 12, 15, 30, tzinfo=datetime.UTC)
+        utc = datetime.datetime(2026, 12, 12, 15, 30, tzinfo=datetime.timezone.utc)
         new_york = utc.astimezone(zoneinfo.ZoneInfo("America/New_York"))
         tokyo = utc.astimezone(zoneinfo.ZoneInfo("Asia/Tokyo"))
         digests = {models.SearchModel(moment=value).moment_index for value in (utc, new_york, tokyo)}
@@ -125,7 +125,7 @@ class SearchIndexValueTests(SimpleTestCase):
     @override_settings(TIME_ZONE="America/New_York")
     def test_naive_datetime_uses_the_default_time_zone(self):
         naive = datetime.datetime(2026, 12, 12, 10, 30)
-        aware = datetime.datetime(2026, 12, 12, 15, 30, tzinfo=datetime.UTC)
+        aware = datetime.datetime(2026, 12, 12, 15, 30, tzinfo=datetime.timezone.utc)
         self.assertEqual(models.SearchModel(moment=naive).moment_index, models.SearchModel(moment=aware).moment_index)
 
     def test_missing_search_key_raises(self):

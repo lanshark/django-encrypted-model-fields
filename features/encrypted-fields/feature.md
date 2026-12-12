@@ -194,6 +194,10 @@ Exact-match search (1.1.0, unreleased; see `adr/0007-exact-match-search-index.md
   index column; `filter(field=None)` is `IS NULL` on the source column. Other lookups
   and transforms, including `iexact`, still raise `FieldError`. Admin search uses
   `search_fields = ["field__exact"]`; the `"="` prefix (`iexact`) is not supported.
+  For non-text sources (integer, Decimal, date, datetime, time, UUID) admin exact
+  search needs Django 6.1+: Django 5.2 and 6.0 compare `CAST(field AS text)`, the
+  encrypted value, which finds nothing and cannot be intercepted by the field. This
+  is documented in the README.
 - `manage.py rebuild_search_indexes [app_label[.Model[.field]] ...]` fills
   in or recomputes digests from stored tokens with conditional updates in batches,
   without `save()`. Options: `--batch-size`, `--database`, `--dry-run` (reports stale
