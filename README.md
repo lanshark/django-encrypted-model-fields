@@ -41,7 +41,7 @@ in an environment variable into a file that keyczar can read.
 
 ## Requirements
 
-- Python 3.10 or later
+- Python 3.11 or later
 - Django 5.2 or later (up to 6.x)
 - cryptography 42 or later
 
@@ -535,10 +535,8 @@ The project uses [uv](https://docs.astral.sh/uv/) and
 Add new files with `git add` before running pre-commit: it only checks
 files that git tracks.
 
-The type check needs Python 3.11 or later (django-stubs 6.1 does), so
-create the development environment with a newer Python than 3.10, for
-example `uv sync --python 3.14`; mypy still checks the code against
-Python 3.10. `testapp/typing_checks.py` pins the types users see, with
+mypy checks the code against Python 3.11, the oldest supported version.
+`testapp/typing_checks.py` pins the types users see, with
 `assert_type()`.
 
 To run the tests against PostgreSQL or MySQL, set `DB_BACKEND` and the

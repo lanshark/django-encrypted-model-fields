@@ -6,11 +6,10 @@ Not run by pytest: mypy checks each assert_type() against what it infers.
 import datetime
 import decimal
 import uuid
-from typing import Any
+from typing import Any, assert_type
 
 import cryptography.fernet
 from django.contrib import admin
-from typing_extensions import assert_type
 
 from encrypted_model_fields import fields
 from encrypted_model_fields.admin import MaskedFieldsAdminMixin, mask

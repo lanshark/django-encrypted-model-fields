@@ -8,7 +8,7 @@ from encrypted_model_fields import fields
 
 from . import models
 
-UTC = datetime.timezone.utc
+UTC = datetime.UTC
 
 
 def _raw(pk: int) -> str:

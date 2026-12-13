@@ -202,8 +202,9 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
   LANshark's years are extended to 2026. `CODE_OF_CONDUCT.md` is the Contributor
   Covenant 2.1.
 - **Supported versions** (packaging metadata done in step 2). Django 5.2 LTS and every
-  newer supported release, on Python 3.10+ (each Django release sets its own Python
-  minimum).
+  newer supported release, on every Python release that upstream still supports
+  (currently 3.11+; each Django release sets its own Python minimum). A Python version
+  is dropped once it reaches end of life.
 - **CI** (0.8.0). GitHub Actions replaces Travis (`.travis.yml` removed in 0.7.0) and
   tox (removed in 0.8.0). It runs pre-commit; SQLite tests on every supported Python ×
   Django combination; a lowest-versions job; and PostgreSQL and MySQL tests on the
@@ -249,7 +250,7 @@ The agent development flow is defined in `docs/ai/workflow.md`.
 - **Build and release.** `uv build` builds the sdist and wheel with the `uv_build`
   backend; `uv sync` creates the development environment in `.venv`. The version is
   set only in `pyproject.toml`; add a `CHANGELOG.md` entry for each release.
-  Supported: Python 3.10+ and Django 5.2 to 6.x (`requires-python`, dependency
+  Supported: Python 3.11+ and Django 5.2 to 6.x (`requires-python`, dependency
   bounds, and classifiers in `pyproject.toml`).
 - **Tests.** `uv run pytest` (pytest-django with `testapp.settings`; coverage of
   `encrypted_model_fields` via pytest-cov, configured in `pyproject.toml`). SQLite by

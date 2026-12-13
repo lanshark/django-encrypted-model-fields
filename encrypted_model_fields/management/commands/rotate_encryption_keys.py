@@ -255,7 +255,7 @@ def _write_if_unchanged(
     column = cast(str, field.column)
     sql = (
         f"UPDATE {quote(model._meta.db_table)} SET {quote(column)} = %s "
-        f"WHERE {quote(model._meta.pk.column)} = %s AND {quote(column)} = %s"
+        f"WHERE {quote(cast(str, model._meta.pk.column))} = %s AND {quote(column)} = %s"
     )
     with connection.cursor() as cursor:
         cursor.execute(sql, [new_token, db_pk, old_token])

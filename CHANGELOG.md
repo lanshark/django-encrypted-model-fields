@@ -1,5 +1,9 @@
 # django-encrypted-model-field Changelog
 
+- Unreleased
+  - Drop Python 3.10, which reached end of life in October 2026. Python
+    3.11 or later is now required.
+
 - 1.1.0 - Exact-match search, binary field, admin masking, type hints
   - Upgrading from 1.0.0: nothing changes unless you use the new
     features; no new migrations are needed, and the stored format is

@@ -71,7 +71,7 @@ class TestAllowedExpressions(TestCase):
     def test_bulk_update(self):
         first = _create(enc_char_field="a", enc_integer_field=1)
         second = _create(enc_char_field="b", enc_integer_field=2)
-        when = datetime.datetime(2020, 1, 2, 3, 4, 5, tzinfo=datetime.timezone.utc)
+        when = datetime.datetime(2020, 1, 2, 3, 4, 5, tzinfo=datetime.UTC)
         first.enc_char_field = "first"
         first.enc_integer_field = None
         first.enc_boolean_field = False

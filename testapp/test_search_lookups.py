@@ -96,7 +96,7 @@ class InLookupTests(TestCase):
 
 class PreparedValueTests(TestCase):
     def test_lookup_values_are_prepared_like_saved_values(self):
-        moment = datetime.datetime(2026, 12, 12, 15, 30, tzinfo=datetime.timezone.utc)
+        moment = datetime.datetime(2026, 12, 12, 15, 30, tzinfo=datetime.UTC)
         token = uuid.UUID("12345678-1234-5678-1234-567812345678")
         obj = Search.objects.create(
             code="A1", number=30, amount=Decimal("1.5"), moment=moment, day=datetime.date(2026, 12, 12), token=token

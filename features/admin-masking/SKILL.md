@@ -29,7 +29,7 @@ Use this skill when changing `features/admin-masking/` requirements or the code 
 ## Validation
 
 - Run the smallest useful validation for the change (see `docs/ai/workflow.md`),
-  including Python 3.10 with Django 5.2 before pushing.
+  including Python 3.11 with Django 5.2 before pushing.
 - Record validation results in `history.md`.
 - If validation cannot be run, document the reason.
 

@@ -32,10 +32,13 @@ Packaging (0.7.0):
 
 - `pyproject.toml` uses the standard `[project]` table and the `uv_build` build
   backend. No `[tool.poetry]` sections remain.
-- `requires-python = ">=3.10"`; runtime dependencies `Django>=5.2,<7` and
-  `cryptography>=42`.
-- Classifiers list Django 5.2, 6.0, and 6.1 and Python 3.10 through 3.14, and drop all
+- `requires-python = ">=3.11"` (3.10 dropped after its October 2026 end of life);
+  runtime dependencies `Django>=5.2,<7` and `cryptography>=42`.
+- Classifiers list Django 5.2, 6.0, and 6.1 and Python 3.11 through 3.14, and drop all
   end-of-life versions.
+- Only Python releases that upstream still supports are supported: a version is
+  dropped (in `requires-python`, classifiers, CI, and docs) once it reaches end of
+  life, and the drop is listed in `CHANGELOG.md`.
 - Development tools are declared in `[dependency-groups].dev`. `mock` and
   `django-coverage` are removed; `django_coverage` is removed from the test settings.
 - `uv.lock` is committed; `poetry.lock` is removed.
@@ -80,10 +83,10 @@ CI (0.8.0; see `docs/adr/0003-github-actions-ci-and-trusted-publishing.md`):
 
 - `.github/workflows/ci.yml` runs on every push and pull request:
   - lint: `pre-commit run --all-files`;
-  - SQLite tests: Django 5.2 on Python 3.10–3.14, Django 6.0 and 6.1 on Python
+  - SQLite tests: Django 5.2 on Python 3.11–3.14, Django 6.0 and 6.1 on Python
     3.12–3.14;
-  - lowest versions: Python 3.10 with `uv` lowest-direct resolution;
-  - PostgreSQL and MySQL tests on Python 3.10 / Django 5.2 (PostgreSQL 14, MySQL
+  - lowest versions: Python 3.11 with `uv` lowest-direct resolution;
+  - PostgreSQL and MySQL tests on Python 3.11 / Django 5.2 (PostgreSQL 14, MySQL
     8.0) and Python 3.14 / Django 6.1 (PostgreSQL 18, MySQL 8.4), using service
     containers.
 - Every third-party action is pinned to a full commit SHA. `.github/dependabot.yml`
@@ -154,8 +157,8 @@ Type hints (1.1.0; see `docs/adr/0006-ship-type-hints.md`):
 - The package's modules use `from __future__ import annotations`, so annotations
   are not evaluated at runtime (Django's `Lookup` is not subscriptable before
   Python 3.14 evaluates annotations lazily).
-- mypy and django-stubs need Python 3.11+ (django-stubs 6.1); they are installed only
-  there, and mypy checks for Python 3.10.
+- mypy checks for Python 3.11, the oldest supported version (django-stubs 6.1 also
+  needs 3.11+).
 
 ## Acceptance Criteria
 

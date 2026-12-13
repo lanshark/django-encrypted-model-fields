@@ -540,7 +540,7 @@ class EncryptedDateTimeField(EncryptedMixin[_ST, _GT], _DateTimeField[_ST, _GT])
         if value is None:
             return None
         if timezone.is_aware(value):
-            value = value.astimezone(datetime.timezone.utc)
+            value = value.astimezone(datetime.UTC)
         return self._to_db_plaintext(value)
 
     def _from_db_plaintext(self, value: Any, connection: BaseDatabaseWrapper) -> Any:
@@ -719,7 +719,8 @@ class _SearchIndexDescriptor(DeferredAttribute):
     def __get__(self, instance: Any, cls: Any = None) -> Any:
         if instance is None:
             return self
-        return self.field._digest_for(instance)
+        # descriptor_class is set only on EncryptedSearchIndex.
+        return cast("EncryptedSearchIndex[Any, Any]", self.field)._digest_for(instance)
 
     def __set__(self, instance: Any, value: Any) -> None:
         # Defining __set__ makes this a data descriptor, so __get__ is used even though

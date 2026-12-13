@@ -23,7 +23,9 @@ renamed and updated for Python 3 and newer Django releases.
 - Make key configuration fit environment-based (12-factor) deployment.
 - Support key rotation without downtime.
 - Support every currently supported Django release, starting at Django 5.2 LTS, on
-  Python 3.10+ (each Django release sets its own Python minimum). Decided 2026-12-10.
+  every Python release that upstream still supports, currently 3.11+ (each Django
+  release sets its own Python minimum). Python versions are dropped once they reach end
+  of life. Decided 2026-12-10; Python policy decided 2026-12-12.
 - Fail loudly instead of silently: undecryptable values and unsupported queries raise
   clear errors. Decided 2026-12-10.
 

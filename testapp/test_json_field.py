@@ -75,7 +75,7 @@ class TestEncryptedJSONField(TestCase):
         self.assertEqual(decrypt_str(stored), json.dumps(document))
 
     def test_encoder_is_used(self):
-        when = datetime.datetime(2020, 1, 2, 3, 4, 5, tzinfo=datetime.timezone.utc)
+        when = datetime.datetime(2020, 1, 2, 3, 4, 5, tzinfo=datetime.UTC)
         inst = _create(enc_json_encoder_field={"amount": decimal.Decimal("1.10"), "when": when})
         loaded = models.TestModel.objects.get(pk=inst.pk).enc_json_encoder_field
         self.assertEqual(loaded, {"amount": "1.10", "when": "2020-01-02T03:04:05Z"})

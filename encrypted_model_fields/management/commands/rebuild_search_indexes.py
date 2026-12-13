@@ -270,7 +270,7 @@ def _write_if_unchanged(
     source changed by QuerySet.update(), which does not touch the index.
     """
     quote = connection.ops.quote_name
-    conditions = [f"{quote(model._meta.pk.column)} = %s"]
+    conditions = [f"{quote(cast(str, model._meta.pk.column))} = %s"]
     params: list[Any] = [new_digest, db_pk]
     for column, value in ((index.column, old_digest), (_same_table_source_column(model, index), token)):
         if column is None:
