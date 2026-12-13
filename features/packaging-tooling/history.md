@@ -1053,6 +1053,68 @@ Verification:
   run locally with Python 3.10: 238 passed, 1 skipped.
 - `uv run pre-commit run --all-files`: all hooks pass, including mypy.
 
+### 2026-12-12 - Prepare release 1.1.0
+
+Prompt:
+
+> Prepare 1.1.0
+
+Intent:
+
+- Set the version to 1.1.0, turn the CHANGELOG "Unreleased (1.1.0)" entry into the
+  1.1.0 entry, update the status lines that say "unreleased", and check the built
+  package, as for 1.0.0. Tagging, the GitHub release, and the PyPI approval come
+  after the release pull request merges, when the maintainer asks.
+
+Affected documents:
+
+- `CHANGELOG.md`, `docs/vision.md`, `docs/architecture.md`,
+  `features/packaging-tooling/feature.md`, `features/encrypted-fields/feature.md`,
+  `features/admin-masking/feature.md`
+
+Implementation summary:
+
+- `uv version 1.1.0`: `pyproject.toml` and `uv.lock` set to 1.1.0.
+- `CHANGELOG.md`: "Unreleased (1.1.0)" became "1.1.0 - Exact-match search, binary
+  field, admin masking"; its "Upgrading from 1.0.0" note (nothing changes unless the
+  new features are used; no new migrations; stored format unchanged) was already
+  written with the features.
+- Status lines: `docs/vision.md` (a 1.1.0 Release Path entry; the roadmap item no
+  longer says "not yet released"), `docs/architecture.md` (the three decision
+  entries), the three features' `feature.md`. The encrypted-fields public API line
+  now lists `E004` and points to `features/admin-masking/` for it.
+
+Verification:
+
+- `encrypted_model_fields.__version__` is 1.1.0 after `uv version`.
+- `uv build`: `django_encrypted_model_fields-1.1.0` wheel and sdist. The wheel has
+  `admin.py`, all three management commands, and the license; the sdist has
+  `CHANGELOG.md`, `README.md`, and `LICENSE`. `twine check --strict` passes for both.
+- The publish workflow's wheel test, run locally the same way (testapp copied to a
+  scratch folder, wheel installed in an isolated environment): imported from
+  site-packages as 1.1.0, 235 passed, 1 skipped.
+- `uv run pytest`: 235 passed, 1 skipped.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+
+Resumed after type hints (2026-12-12):
+
+> I changed my mind. Stash all this prep work and start on the type modiications
+
+> Resume 1.1.0
+
+- The prep above was stashed on `release-1.1.0` while type hints were added
+  (PR #23). After it merged, the branch was fast-forwarded to `main` and the stash
+  applied; the conflicts in `docs/architecture.md` (the type hints decision entry) and
+  this file (both new entries) were resolved by keeping both sides.
+- Type hints added to the 1.1.0 CHANGELOG heading, the `docs/vision.md` Release Path
+  entry, the `docs/architecture.md` decision entry (now "1.1.0, 2026-12-12"), and the
+  status in `features/packaging-tooling/feature.md`.
+- Verification: version 1.1.0; `uv run pytest`: 238 passed, 1 skipped. `uv build`:
+  the wheel has `py.typed` and `Typing :: Typed`; `twine check --strict` passes. The
+  wheel test on Python 3.10, run as the publish workflow does: imported from
+  site-packages as 1.1.0, 238 passed, 1 skipped. `uv run pre-commit run --all-files`:
+  all hooks pass, including mypy.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

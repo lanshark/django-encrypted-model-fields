@@ -17,7 +17,8 @@ attestations. All criteria marked "(1.0.0)" are met, and GitHub's community prof
 is at 100% since the maintainer set the repository description (2026-12-11). The
 profile API's `issue_template` check stays empty, because it ignores YAML issue
 forms, but it does not affect the score; the Community standards page counts the
-forms. See
+forms. Type hints (1.1.0): implemented 2026-12-12; criteria marked "(1.1.0)" are
+met. Version set to 1.1.0 (2026-12-12), to be published by tagging `1.1.0`. See
 `docs/vision.md`, Release Path.
 
 State before 0.7.0: Poetry (`poetry-core`) build with `[tool.poetry]` metadata,
