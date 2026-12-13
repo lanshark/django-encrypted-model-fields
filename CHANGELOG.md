@@ -3,6 +3,8 @@
 - Unreleased
   - Drop Python 3.10, which reached end of life in October 2026. Python
     3.11 or later is now required.
+  - Add Python 3.15 support, with Django 6.1 (the first Django release
+    that supports it).
 
 - 1.1.0 - Exact-match search, binary field, admin masking, type hints
   - Upgrading from 1.0.0: nothing changes unless you use the new
