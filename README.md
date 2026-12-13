@@ -19,6 +19,32 @@ you either check your key file into your git repository for deployment,
 or implement manual post-deployment processing to write the key stored
 in an environment variable into a file that keyczar can read.
 
+## Features
+
+- Transparent encryption and decryption: models, querysets, and forms see
+  ordinary Python values; the database stores a Fernet token in the
+  field's own column.
+- 19 field types: Char, Text, Email, URL, UUID, Boolean, Integer,
+  SmallInteger, BigInteger, PositiveInteger, PositiveSmallInteger,
+  PositiveBigInteger, Decimal, Float, Date, DateTime, Time, JSON, and
+  Binary.
+- Exact-match search through an optional `EncryptedSearchIndex` field
+  that stores a keyed hash (HMAC-SHA256) in its own column: `exact` and
+  `in` lookups, database indexes, and `unique=True`. Not available for
+  Boolean, Float, or JSON fields.
+- Key rotation: `FIELD_ENCRYPTION_KEY` accepts a list of keys
+  (MultiFernet), and `manage.py rotate_encryption_keys` re-encrypts
+  stored values with the first one.
+- Opt-in masking of chosen fields in the Django admin, such as
+  `****6789`.
+- Type hints (`py.typed`), checked with mypy and django-stubs.
+
+## Requirements
+
+- Python 3.10 or later
+- Django 5.2 or later (up to 6.x)
+- cryptography 42 or later
+
 ## Generating an Encryption Key
 
 There is a Django management command `generate_encryption_key` provided
@@ -40,8 +66,6 @@ With `--search`, it prints a key for `FIELD_ENCRYPTION_SEARCH_KEY` instead
     ./manage.py generate_encryption_key --search
 
 ## Getting Started
-
-Requires Python 3.10+ and Django 5.2 or later.
 
     pip install django-encrypted-model-fields
 

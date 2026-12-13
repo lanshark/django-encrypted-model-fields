@@ -1348,6 +1348,50 @@ Intent:
   behavior change. Requirements, the ADR, and verification are in the
   packaging-tooling feature (`docs/adr/0006-ship-type-hints.md`).
 
+### 2026-12-13 - README Features and Requirements sections
+
+Prompt:
+
+> I want to add the following before the generating a key paragraph of the README:
+> Features (transparent encryption/decryption; searchable fields via a separate
+> indexed hash column `{field}_hash`; encrypted column stored as `{field}`; per-field
+> provider overrides; key rotation via MultiFernet; admin integration with
+> configurable masking; forms support; 11 field types: Char, Text, Integer, Boolean,
+> Date, DateTime, Decimal, JSON, Binary, File, Image) and Requirements (Python 3.10+,
+> Django 4.2+, cryptography 41.0+). adjust for accuracy
+
+> Approve as proposed
+
+Intent:
+
+- Add "Features" and "Requirements" sections between "About" and "Generating an
+  Encryption Key", corrected to match the code: the search index is a field the user
+  declares (`EncryptedSearchIndex(source=...)`), not an automatic `{field}_hash`
+  column, and supports `exact` and `in` only; there are no per-field providers (one
+  `FIELD_ENCRYPTION_KEY` setting); there are 19 field types and no File or Image
+  fields; admin masking is opt-in; type hints are listed; the requirements come from
+  `pyproject.toml` (Django `>=5.2,<7`, cryptography `>=42`). Remove the duplicate
+  "Requires Python 3.10+ and Django 5.2 or later." line from "Getting Started".
+
+Affected documents:
+
+- `README.md`. Documentation only; no behavior changes.
+
+Implementation summary:
+
+- `README.md`: new "Features" and "Requirements" sections after "About"; the
+  requirements line in "Getting Started" removed.
+
+Verification:
+
+- Each claim checked against the code: the 19 field classes in `fields.__all__`,
+  `get_crypter()` returning a `MultiFernet`, `EncryptedSearchIndex(source=...)`, no
+  `formfield()` override (forms use Django's form fields), and the dependency ranges
+  in `pyproject.toml`.
+- `uv run pre-commit run --all-files` (after `git add -A`): all hooks pass.
+- `uv build` and `twine check --strict`: the README still renders as the PyPI
+  description.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.
