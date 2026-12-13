@@ -34,11 +34,12 @@ Packaging (0.7.0):
   backend. No `[tool.poetry]` sections remain.
 - `requires-python = ">=3.11"` (3.10 dropped after its October 2026 end of life);
   runtime dependencies `Django>=5.2,<7` and `cryptography>=42`.
-- Classifiers list Django 5.2, 6.0, and 6.1 and Python 3.11 through 3.14, and drop all
+- Classifiers list Django 5.2, 6.0, and 6.1 and Python 3.11 through 3.15, and drop all
   end-of-life versions.
-- Only Python releases that upstream still supports are supported: a version is
-  dropped (in `requires-python`, classifiers, CI, and docs) once it reaches end of
-  life, and the drop is listed in `CHANGELOG.md`.
+- Only Python releases that upstream still supports are supported. A new release is
+  added once a supported Django release lists it (Python 3.15 with Django 6.1). A
+  version is dropped (in `requires-python`, classifiers, CI, and docs) once it reaches
+  end of life, and the drop is listed in `CHANGELOG.md`.
 - Development tools are declared in `[dependency-groups].dev`. `mock` and
   `django-coverage` are removed; `django_coverage` is removed from the test settings.
 - `uv.lock` is committed; `poetry.lock` is removed.
@@ -83,11 +84,11 @@ CI (0.8.0; see `docs/adr/0003-github-actions-ci-and-trusted-publishing.md`):
 
 - `.github/workflows/ci.yml` runs on every push and pull request:
   - lint: `pre-commit run --all-files`;
-  - SQLite tests: Django 5.2 on Python 3.11–3.14, Django 6.0 and 6.1 on Python
-    3.12–3.14;
+  - SQLite tests: Django 5.2 on Python 3.11–3.14, Django 6.0 on Python 3.12–3.14,
+    and Django 6.1 on Python 3.12–3.15 (each Django release's own Python list);
   - lowest versions: Python 3.11 with `uv` lowest-direct resolution;
   - PostgreSQL and MySQL tests on Python 3.11 / Django 5.2 (PostgreSQL 14, MySQL
-    8.0) and Python 3.14 / Django 6.1 (PostgreSQL 18, MySQL 8.4), using service
+    8.0) and Python 3.15 / Django 6.1 (PostgreSQL 18, MySQL 8.4), using service
     containers.
 - Every third-party action is pinned to a full commit SHA. `.github/dependabot.yml`
   proposes updates for GitHub Actions and for `uv` dependencies.

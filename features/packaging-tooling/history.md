@@ -1190,6 +1190,33 @@ Verification:
   1 skipped (one existing Django 5.2 `RemovedInDjango60Warning` from a URLField form).
 - `uv run --isolated --python 3.11 --with "django>=5.2,<5.3" pytest`: 238 passed, 1 skipped.
 
+### 2026-12-12 - Add Python 3.15
+
+Prompt:
+
+> the PR has been merged, add the python 3.15 support [plan approved: "Yes, implement";
+> claim 3.15 only with Django 6.1, the one Django release that lists it]
+
+Implementation summary:
+
+- PyPI classifiers: Django 6.1.4 lists Python 3.12–3.15; Django 6.0.11 (3.12–3.14)
+  and 5.2.20 (3.10–3.14) do not list 3.15. cryptography 51.0.1 lists 3.15.
+- `pyproject.toml`: added the `Programming Language :: Python :: 3.15` classifier.
+  `requires-python` is unchanged, so `uv.lock` is unchanged.
+- CI: Python 3.15 added to the SQLite matrix, excluded with Django 5.2 and 6.0 (one new
+  job, 3.15 / Django 6.1); the newest PostgreSQL and MySQL jobs moved from 3.14 to 3.15.
+  `publish.yml` still builds on 3.14 (the build does not depend on the Python version).
+- `feature.md`: classifiers and CI matrix updated; the Python support requirement now
+  also says when a new release is added. `CHANGELOG.md`: Unreleased entry.
+
+Verification:
+
+- `uv lock --check`: the lock is up to date.
+- `uv run pytest` (dev environment on Python 3.15.1): 238 passed, 1 skipped.
+- `uv run --isolated --python 3.15 --with "django>=6.1,<6.2" pytest`: 238 passed, 1 skipped.
+  Before the change, Django 5.2 and 6.0 also passed on 3.15.1, but are not claimed.
+- `uv run pre-commit run --all-files`: all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.
