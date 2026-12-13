@@ -12,7 +12,8 @@ Implemented, including the Tier 1 changes for 0.7.0 (steps 5–8, 2026-12-10), f
 0.8.0 the PostgreSQL integer save fix and fixed integer ranges, and for 1.0.0 the seven
 new field types, the expression fixes, the `rotate_encryption_keys` command, and the
 public API (released in 1.0.0 on 2026-12-11; see `docs/vision.md`, Release Path), and for
-1.1.0 (unreleased) exact-match search through `EncryptedSearchIndex` (2026-12-12).
+1.1.0 exact-match search through `EncryptedSearchIndex` and `EncryptedBinaryField`
+(2026-12-12; version set to 1.1.0, published when the maintainer tags it).
 Requirements marked "(Planned)" describe behavior the code does not have yet.
 
 ## Requirements
@@ -62,7 +63,7 @@ New field types (1.0.0; see `adr/0004-store-decimal-and-json-values.md`):
   `FieldError` like every other lookup on an encrypted field. The field does not
   require database JSON support, because its column is text.
 
-Binary field (1.1.0, unreleased; see `adr/0008-store-binary-values-as-encrypted-bytes.md`):
+Binary field (1.1.0; see `adr/0008-store-binary-values-as-encrypted-bytes.md`):
 
 - `EncryptedBinaryField` wraps `BinaryField`. The value's bytes are
   encrypted directly (no base64 step before encryption) into a Fernet token stored in
@@ -128,7 +129,8 @@ Public API (1.0.0; see `docs/adr/0005-public-api-and-versioning.md`):
   `DecryptionError`, `encrypt_str()`, `decrypt_str()`,
   `encrypted_model_fields.__version__`, the settings `FIELD_ENCRYPTION_KEY`,
   `FIELD_ENCRYPTION_ALLOW_PLAINTEXT`, and `FIELD_ENCRYPTION_SEARCH_KEY` (1.1.0), the
-  check IDs `W001`–`W003` and `E001`–`E003` (1.1.0), the management commands
+  check IDs `W001`–`W003` and `E001`–`E004` (1.1.0; `E004` and
+  `encrypted_model_fields.admin` belong to `features/admin-masking/`), the management commands
   (arguments, options, and exit status), the query, search, and expression rules, and
   the stored format (values written by any 1.x release are readable by every later
   1.x release, and search index values keep matching with the same key and context).
@@ -185,7 +187,7 @@ Queries:
 - Ordering by an encrypted field is not supported and is documented as such; it cannot
   be blocked through the lookup API.
 
-Exact-match search (1.1.0, unreleased; see `adr/0007-exact-match-search-index.md`):
+Exact-match search (1.1.0; see `adr/0007-exact-match-search-index.md`):
 
 - `EncryptedSearchIndex(source="<field>", context=None)` is an optional
   field declared next to an encrypted field. It stores a 64-character hex

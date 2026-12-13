@@ -148,22 +148,22 @@ specified in `features/encrypted-fields/`; packaging, tooling, and release chang
   `connection.timezone` (UTC unless the database sets `TIME_ZONE`), which also corrects
   rows already written on SQLite and MySQL. New saves store an ISO 8601 string that
   includes the offset.
-- **Type hints** (done for 1.1.0, unreleased, 2026-12-12). The package ships
+- **Type hints** (1.1.0, 2026-12-12). The package ships
   `py.typed` and passes strict mypy with django-stubs (a local pre-commit hook, so CI's
   lint job runs it). Field classes and mixins are generic for type checkers only: their
   Django bases are aliases that are plain classes at runtime (`_Unsubscripted`), so the
   runtime class bases are unchanged. `testapp/typing_checks.py` pins user-visible
   types. See `docs/adr/0006-ship-type-hints.md`.
-- **Admin masking** (done for 1.1.0, unreleased, 2026-12-12).
+- **Admin masking** (1.1.0, 2026-12-12).
   `encrypted_model_fields.admin.MaskedFieldsAdminMixin` masks chosen fields in a
   `ModelAdmin`'s change list and shows them read-only and masked in its change form;
   opt-in for each admin, never site-wide. The package does not import the module.
   See `features/admin-masking/`.
-- **Binary field** (done for 1.1.0, unreleased, 2026-12-12). `EncryptedBinaryField`
+- **Binary field** (1.1.0, 2026-12-12). `EncryptedBinaryField`
   encrypts the bytes themselves into a Fernet token in the text column and loads
   `bytes`; plaintext pass-through does not apply to it. See
   `features/encrypted-fields/adr/0008-store-binary-values-as-encrypted-bytes.md`.
-- **Exact-match search** (done for 1.1.0, unreleased, 2026-12-12). An optional
+- **Exact-match search** (1.1.0, 2026-12-12). An optional
   `EncryptedSearchIndex(source=...)` field stores an HMAC-SHA256 "blind index" of an
   encrypted field's prepared plaintext, keyed by a separate
   `FIELD_ENCRYPTION_SEARCH_KEY` with a subkey per field. `exact` and `in` on the

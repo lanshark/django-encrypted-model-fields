@@ -1,6 +1,6 @@
 # django-encrypted-model-field Changelog
 
-- Unreleased (1.1.0) - Exact-match search, binary field, admin masking
+- 1.1.0 - Exact-match search, binary field, admin masking, type hints
   - Upgrading from 1.0.0: nothing changes unless you use the new
     features; no new migrations are needed, and the stored format is
     unchanged.

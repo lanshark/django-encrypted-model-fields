@@ -49,6 +49,10 @@ The target is a stable 1.0.0 release, reached in stages (decided 2026-12-10):
   with issue templates (#6). The tooling items do not change the package and can
   land before the field work. 1.0.0 was released on 2026-12-11 on GitHub and PyPI,
   with attestations for its files.
+- **1.1.0:** exact-match search, `EncryptedBinaryField`, opt-in admin masking (see
+  Future roadmap), and type hints (`py.typed` and strict mypy, ADR 0006). All four
+  were merged on 2026-12-12; the version is set to 1.1.0 and the release is
+  published when the maintainer tags it.
 
 ## Product Scope
 
@@ -92,7 +96,7 @@ Future roadmap:
   on the index column; the encrypted value itself stays a Fernet token and other
   lookups still raise. Designed in
   `features/encrypted-fields/adr/0007-exact-match-search-index.md`; implemented
-  2026-12-12, not yet released.
+  2026-12-12, in 1.1.0.
 - **1.1.0:** `EncryptedBinaryField` (ADR 0008 in `features/encrypted-fields/adr/`)
   and opt-in masking of chosen fields in the Django admin
   (`features/admin-masking/`), both decided 2026-12-12.
