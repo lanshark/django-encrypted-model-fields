@@ -1115,6 +1115,36 @@ Resumed after type hints (2026-12-12):
   site-packages as 1.1.0, 238 passed, 1 skipped. `uv run pre-commit run --all-files`:
   all hooks pass, including mypy.
 
+### 2026-12-12 - Record the 1.1.0 release
+
+Prompt:
+
+> Record the release (after the 1.1.0 release: tag and GitHub release `1.1.0` on merge
+> commit `d29550e`, publish run 49050139017, `pypi` environment approved by the
+> maintainer.)
+
+Implementation summary:
+
+- `docs/vision.md` Release Path, `features/packaging-tooling/feature.md`,
+  `features/encrypted-fields/feature.md`, and `features/admin-masking/feature.md`
+  status record that 1.1.0 was released on GitHub and PyPI on 2026-12-12 (20:17 EST;
+  PyPI shows 2026-12-13 01:17 UTC), with attestations for its files.
+
+Verification:
+
+- Publish run 49050139017: "Build and test the distribution" and "Upload to PyPI"
+  succeeded, with `attestations: true`.
+- PyPI JSON API: release 1.1.0 lists
+  `django_encrypted_model_fields-1.1.0-py3-none-any.whl` (sha256 `9e556932…`) and
+  `django_encrypted_model_fields-1.1.0.tar.gz` (`283803e7…`), with the
+  `Typing :: Typed` classifier; the project's latest version is 1.1.0.
+- PyPI integrity API (`/integrity/django-encrypted-model-fields/1.1.0/<file>/provenance`):
+  one attestation per file, publisher GitHub `lanshark/django-encrypted-model-fields`,
+  workflow `publish.yml`, environment `pypi`.
+- Installing `django-encrypted-model-fields==1.1.0` from PyPI in an isolated
+  environment: imports as 1.1.0 and includes `py.typed`.
+- Documentation only; `uv run pre-commit run --all-files` passes.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

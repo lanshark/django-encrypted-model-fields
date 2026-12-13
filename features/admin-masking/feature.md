@@ -9,8 +9,7 @@ the admin displays; stored values and queries are unchanged.
 
 ## Status
 
-Implemented for 1.1.0 (2026-12-12; version set to 1.1.0, published when the
-maintainer tags it). See `adr/0001-opt-in-admin-masking.md`.
+Implemented and released in 1.1.0 on 2026-12-12. See `adr/0001-opt-in-admin-masking.md`.
 
 ## Requirements
 

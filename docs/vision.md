@@ -51,8 +51,8 @@ The target is a stable 1.0.0 release, reached in stages (decided 2026-12-10):
   with attestations for its files.
 - **1.1.0:** exact-match search, `EncryptedBinaryField`, opt-in admin masking (see
   Future roadmap), and type hints (`py.typed` and strict mypy, ADR 0006). All four
-  were merged on 2026-12-12; the version is set to 1.1.0 and the release is
-  published when the maintainer tags it.
+  were merged on 2026-12-12. 1.1.0 was released on 2026-12-12 on GitHub and PyPI,
+  with attestations for its files.
 
 ## Product Scope
 
