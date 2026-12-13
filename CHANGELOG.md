@@ -1,6 +1,10 @@
 # django-encrypted-model-field Changelog
 
-- Unreleased
+- 1.2.0 - Python 3.11 to 3.15
+  - Upgrading from 1.1.0: Python 3.11 or later is required; on Python
+    3.10, 1.1.0 is the last version you can install. Nothing else
+    changes: no new migrations are needed, and the stored format,
+    settings, and public API are unchanged.
   - Drop Python 3.10, which reached end of life in October 2026. Python
     3.11 or later is now required.
   - Add Python 3.15 support, with Django 6.1 (the first Django release

@@ -1217,6 +1217,46 @@ Verification:
   Before the change, Django 5.2 and 6.0 also passed on 3.15.1, but are not claimed.
 - `uv run pre-commit run --all-files`: all hooks pass.
 
+### 2026-12-12 - Prepare release 1.2.0
+
+Prompt:
+
+> the PR has been merged, prepare release 1.2.0 [plan approved: "Yes, implement"]
+
+Intent:
+
+- Set the version to 1.2.0, turn the CHANGELOG "Unreleased" entry (drop Python 3.10,
+  add Python 3.15) into the 1.2.0 entry with upgrade notes, update the status lines,
+  and check the built package, as for 1.1.0. Tagging, the GitHub release, and the PyPI
+  approval come after the release pull request merges, when the maintainer asks.
+
+Affected documents:
+
+- `CHANGELOG.md`, `docs/vision.md`, `features/packaging-tooling/feature.md`
+
+Implementation summary:
+
+- `uv version 1.2.0`: `pyproject.toml` and `uv.lock` set to 1.2.0. uv also reordered
+  the `resolution-markers` lists in `uv.lock` (same markers, no package changes).
+- `CHANGELOG.md`: "Unreleased" became "1.2.0 - Python 3.11 to 3.15", with an
+  "Upgrading from 1.1.0" note: Python 3.11+ is required (1.1.0 is the last version
+  for 3.10); no new migrations, and the stored format, settings, and public API are
+  unchanged.
+- Status lines: a 1.2.0 entry in the `docs/vision.md` Release Path, and the Python
+  support (1.2.0) status in `features/packaging-tooling/feature.md`.
+
+Verification:
+
+- `uv build`: `django_encrypted_model_fields-1.2.0` wheel and sdist. Wheel metadata:
+  `Version: 1.2.0`, `Requires-Python: >=3.11`, classifiers Python 3.11–3.15, and
+  `py.typed` included. `twine check --strict` passes for both.
+- The publish workflow's wheel test, run locally the same way (testapp copied to a
+  scratch folder, wheel installed in an isolated environment) on Python 3.11 and 3.15:
+  imported from site-packages as 1.2.0, 238 passed, 1 skipped on each (3.11 shows
+  the known Django 5.2 `RemovedInDjango60Warning`).
+- `uv run pytest`: 238 passed, 1 skipped.
+- `uv run pre-commit run --all-files`: all hooks pass.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

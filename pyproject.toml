@@ -1,6 +1,6 @@
 [project]
 name = "django-encrypted-model-fields"
-version = "1.1.0"
+version = "1.2.0"
 description = "A set of fields that wrap standard Django fields with encryption provided by the python cryptography library."
 readme = "README.md"
 license = "MIT"
