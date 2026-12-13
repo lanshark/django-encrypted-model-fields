@@ -13,7 +13,7 @@ Implemented, including the Tier 1 changes for 0.7.0 (steps 5–8, 2026-12-10), f
 new field types, the expression fixes, the `rotate_encryption_keys` command, and the
 public API (released in 1.0.0 on 2026-12-11; see `docs/vision.md`, Release Path), and for
 1.1.0 exact-match search through `EncryptedSearchIndex` and `EncryptedBinaryField`
-(2026-12-12; version set to 1.1.0, published when the maintainer tags it).
+(released in 1.1.0 on 2026-12-12).
 Requirements marked "(Planned)" describe behavior the code does not have yet.
 
 ## Requirements
