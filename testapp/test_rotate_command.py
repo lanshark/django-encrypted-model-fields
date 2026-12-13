@@ -21,7 +21,7 @@ VALUES = {
     "enc_text_field": "more text",
     "enc_integer_field": -5,
     "enc_boolean_field": False,
-    "enc_datetime_field": datetime.datetime(2020, 1, 2, 3, 4, 5, tzinfo=datetime.timezone.utc),
+    "enc_datetime_field": datetime.datetime(2020, 1, 2, 3, 4, 5, tzinfo=datetime.UTC),
     "enc_json_field": {"a": [1, None]},
 }
 

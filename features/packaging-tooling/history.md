@@ -1145,6 +1145,51 @@ Verification:
   environment: imports as 1.1.0 and includes `py.typed`.
 - Documentation only; `uv run pre-commit run --all-files` passes.
 
+### 2026-12-12 - Drop Python 3.10
+
+Prompt:
+
+> GitHub reports 44 open Dependabot alerts on `filelock` in `uv.lock` (dev-only, via
+> pre-commit → virtualenv / python-discovery). [Finding: every patched filelock
+> (4.2.1, 4.2.12, 4.3.0) requires Python >= 3.11, so the 3.10 fork stays on 4.1.0.]
+> "drop python 3.10 support. We should only support actively supported python
+> versions" — plan approved: "Yes, implement".
+
+Implementation summary:
+
+- Why 4.1.0 was locked: filelock 4.1.1 and later require Python >= 3.11, so uv's
+  `python_full_version < '3.11'` fork resolved 4.1.0. The 44 open alerts (17 fixed
+  in 4.2.1, 1 in 4.2.12, 26 in 4.3.0) all cover 4.1.0; no 3.10-compatible fix exists.
+- `pyproject.toml`: `requires-python = ">=3.11"`, Python 3.10 classifier removed,
+  ruff `target-version = "py311"`, mypy `python_version = "3.11"`, and the now-redundant
+  `python_full_version >= '3.11'` markers on mypy and django-stubs removed.
+- `uv lock`: the 3.10 fork is gone; filelock is only 4.5.0. Also removed: `tomli`,
+  `exceptiongroup`, and the 3.10-only versions of asgiref, coverage, platformdirs,
+  pre-commit, and pycparser. Runtime dependency bounds are unchanged.
+- CI: Python 3.10 removed from the SQLite matrix; the lowest-versions job and the
+  oldest PostgreSQL and MySQL jobs run on Python 3.11.
+- ruff (pyupgrade at py311) rewrote `datetime.timezone.utc` to `datetime.UTC` in
+  `fields.py` and tests, and `typing_extensions.assert_type` to `typing.assert_type`
+  in `testapp/typing_checks.py`.
+- mypy targeting 3.11 reported three new errors (django-stubs types differ by target
+  version); fixed with `cast()`: the search-index descriptor's `self.field` is an
+  `EncryptedSearchIndex`, and `model._meta.pk.column` is a `str` in the two
+  conditional-update helpers of `rotate_encryption_keys` and `rebuild_search_indexes`.
+- Docs: README requirements and dev-setup note, `docs/vision.md` (support policy:
+  only upstream-supported Python versions), `docs/architecture.md`, `feature.md`
+  (new requirement to drop end-of-life Python versions), the `encrypted-fields` and
+  `admin-masking` SKILL.md oldest-version commands, and a `CHANGELOG.md` Unreleased
+  entry. ADR 0003 (accepted) is left unchanged; its matrix ranges are historical and
+  `feature.md` holds the current matrix. The README 0.7.0 upgrade note stays as history.
+
+Verification:
+
+- `uv run pytest`: 238 passed, 1 skipped.
+- `uv run pre-commit run --all-files`: all hooks pass, including mypy (strict) and uv-lock.
+- `uv run --isolated --python 3.11 --resolution lowest-direct pytest`: 238 passed,
+  1 skipped (one existing Django 5.2 `RemovedInDjango60Warning` from a URLField form).
+- `uv run --isolated --python 3.11 --with "django>=5.2,<5.3" pytest`: 238 passed, 1 skipped.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

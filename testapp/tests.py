@@ -16,7 +16,7 @@ class TestModelTestCase(TestCase):
     def test_value(self):
         test_date_today = datetime.date.today()
         test_date = datetime.date(2011, 1, 1)
-        test_datetime = datetime.datetime(2011, 1, 1, 1, tzinfo=datetime.timezone.utc)
+        test_datetime = datetime.datetime(2011, 1, 1, 1, tzinfo=datetime.UTC)
         inst = models.TestModel()
         inst.enc_char_field = "This is a test string!"
         inst.enc_text_field = "This is a test string2!"
@@ -45,7 +45,7 @@ class TestModelTestCase(TestCase):
         self.assertEqual(inst.enc_big_integer_field, 9223372036854775807)
 
         test_date = datetime.date(2012, 2, 1)
-        test_datetime = datetime.datetime(2012, 1, 1, 2, tzinfo=datetime.timezone.utc)
+        test_datetime = datetime.datetime(2012, 1, 1, 2, tzinfo=datetime.UTC)
         inst.enc_char_field = "This is another test string!"
         inst.enc_text_field = "This is another test string2!"
         inst.enc_date_field = test_date
@@ -93,7 +93,7 @@ class TestModelTestCase(TestCase):
         inst.enc_char_field = "This is a test string!"
         inst.enc_text_field = "This is a test string2!"
         inst.enc_date_field = datetime.date(2011, 1, 1)
-        inst.enc_datetime_field = datetime.datetime(2012, 2, 1, 1, tzinfo=datetime.timezone.utc)
+        inst.enc_datetime_field = datetime.datetime(2012, 2, 1, 1, tzinfo=datetime.UTC)
         inst.enc_boolean_field = True
         inst.enc_integer_field = 123456789
         inst.enc_positive_integer_field = 123456789
@@ -176,7 +176,7 @@ class TestModelTestCase(TestCase):
         with self.settings(FIELD_ENCRYPTION_KEY=key1):
             test_date_today = datetime.date.today()
             test_date = datetime.date(2011, 1, 1)
-            test_datetime = datetime.datetime(2011, 1, 1, 1, tzinfo=datetime.timezone.utc)
+            test_datetime = datetime.datetime(2011, 1, 1, 1, tzinfo=datetime.UTC)
             inst = models.TestModel()
             inst.enc_char_field = "This is a test string!"
             inst.enc_text_field = "This is a test string2!"
