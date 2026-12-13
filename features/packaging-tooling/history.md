@@ -1257,6 +1257,41 @@ Verification:
 - `uv run pytest`: 238 passed, 1 skipped.
 - `uv run pre-commit run --all-files`: all hooks pass.
 
+### 2026-12-12 - Record the 1.2.0 release
+
+Prompt:
+
+> the PR has been merged, tag and release 1.2.0
+
+> Approved and published, record the 1.2.0 release
+
+Implementation summary:
+
+- Release: tag and GitHub release `1.2.0` (marked latest) on merge commit `d4ac865`
+  (PR #29), with notes in the 1.1.0 style; publish run 49059020653. The `pypi`
+  environment was approved by the maintainer (the first report of approval came
+  before the deployment was approved; the run was still waiting, so nothing was
+  recorded until it finished).
+- `docs/vision.md` Release Path and `features/packaging-tooling/feature.md` status
+  record that 1.2.0 was released on GitHub and PyPI on 2026-12-12 (22:00 EST; PyPI
+  shows 2026-12-13 03:00 UTC), with attestations for its files.
+
+Verification:
+
+- Publish run 49059020653: "Build and test the distribution" and "Upload to PyPI"
+  succeeded, with `attestations: true`.
+- PyPI JSON API: release 1.2.0 lists
+  `django_encrypted_model_fields-1.2.0-py3-none-any.whl` (sha256 `ae71b477…`) and
+  `django_encrypted_model_fields-1.2.0.tar.gz` (`d49981ef…`), with
+  `Requires-Python >=3.11` and classifiers Python 3.11–3.15; the project's latest
+  version is 1.2.0.
+- PyPI integrity API (`/integrity/django-encrypted-model-fields/1.2.0/<file>/provenance`):
+  one attestation per file, publisher GitHub `lanshark/django-encrypted-model-fields`,
+  workflow `publish.yml`, environment `pypi`.
+- Installing `django-encrypted-model-fields==1.2.0` from PyPI on Python 3.15 in an
+  isolated environment: imports as 1.2.0 and includes `py.typed`.
+- Documentation only; `uv run pre-commit run --all-files` passes.
+
 ## Consolidated Implementation Notes
 
 - Note important implementation details here after code is generated.

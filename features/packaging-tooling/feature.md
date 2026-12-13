@@ -20,7 +20,7 @@ forms, but it does not affect the score; the Community standards page counts the
 forms. Type hints (1.1.0): implemented 2026-12-12; criteria marked "(1.1.0)" are
 met. 1.1.0 was published to GitHub and PyPI on 2026-12-12 with attestations. Python
 support (1.2.0): Python 3.10 dropped and Python 3.15 added, implemented 2026-12-12.
-Version set to 1.2.0 (2026-12-12), to be published by tagging `1.2.0`. See
+1.2.0 was published to GitHub and PyPI on 2026-12-12 with attestations. See
 `docs/vision.md`, Release Path.
 
 State before 0.7.0: Poetry (`poetry-core`) build with `[tool.poetry]` metadata,
