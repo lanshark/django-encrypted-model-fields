@@ -55,6 +55,10 @@ The target is a stable 1.0.0 release, reached in stages (decided 2026-12-10):
   Future roadmap), and type hints (`py.typed` and strict mypy, ADR 0006). All four
   were merged on 2026-12-12. 1.1.0 was released on 2026-12-12 on GitHub and PyPI,
   with attestations for its files.
+- **1.2.0:** supported Python versions follow upstream support: Python 3.10 (end of
+  life October 2026) is dropped and Python 3.15 is added with Django 6.1. Both were
+  merged on 2026-12-12; the version is set to 1.2.0 and the release is published
+  when the maintainer tags it.
 
 ## Product Scope
 
