@@ -27,7 +27,7 @@ jobs:
             - run: "uv sync --locked"
             - run: "uv run --no-sync pre-commit autoupdate"
             - name: "Open or update the pull request"
-              uses: "peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1" # v8.1.3
+              uses: "peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03" # v8.1.4
               with:
                   # A pull request opened with the default GITHUB_TOKEN does not
                   # trigger other workflows, so CI would not run on it. AUTOUPDATE_PAT
